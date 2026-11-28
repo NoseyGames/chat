@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-standalone/
+.arena/
+.jury/
+.shots/
+test-results/
+*.log

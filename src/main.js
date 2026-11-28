@@ -1,0 +1,387 @@
+import './fonts.css';
+import './style.css';
+import { RoomChat, normalizeCode } from './chat.js';
+import { renderIcons } from './icons.js';
+import { initMotion } from './motion.js';
+
+renderIcons();
+let motion = initMotion();
+const $ = id => document.getElementById(id);
+const chat = new RoomChat({ onChange: handleChange });
+let busy = false;
+let invitationError = false;
+let pendingSubmission = null;
+let submissionSequence = 0;
+let draftRevision = 0;
+let copySequence = 0;
+let copyTimer;
+let noticeSequence = 0;
+let noticeTimer;
+let expiresAt = 0;
+let announcedDeadline = 0;
+let countdown;
+let pendingExit = null;
+let exitDialog = $('exit-dialog');
+let lastTrigger = $('create-btn');
+
+function setStatus(message, label = '') {
+  const status = $('status-text');
+  status.textContent = message;
+  if (label && message) status.dataset.label = label;
+  else delete status.dataset.label;
+}
+
+function updateViewport() {
+  const viewport = window.visualViewport;
+  if (!viewport || viewport.scale === 1) {
+    const height = viewport?.height || innerHeight;
+    document.documentElement.style.setProperty('--app-height', `${height}px`);
+    document.body.classList.toggle('short-viewport', height < 560);
+  }
+}
+updateViewport();
+window.visualViewport?.addEventListener('resize', updateViewport);
+window.addEventListener('resize', updateViewport);
+
+function setBusy(value, host = true, code = '') {
+  busy = value;
+  $('entry-panel').setAttribute('aria-busy', String(value));
+  for (const id of ['create-btn', 'join-btn', 'username', 'room-code-input']) $(id).disabled = value;
+  $('cancel-connect').hidden = !value;
+  $('create-btn').querySelector('.button-label').textContent = value && host ? 'Creating room…' : 'Create 4-Char Room';
+  $('join-btn').querySelector('.button-label').textContent = value && !host ? `Joining ${code}…` : 'Join Room';
+}
+
+function start(host) {
+  if (busy) return;
+  lastTrigger = $(host ? 'create-btn' : 'join-btn');
+  void chat.open({ host, name: $('username').value, code: $('room-code-input').value });
+}
+$('create-form').addEventListener('submit', event => { event.preventDefault(); start(true); });
+$('join-form').addEventListener('submit', event => { event.preventDefault(); start(false); });
+$('username').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); start(!document.body.classList.contains('invited')); } });
+$('cancel-connect').addEventListener('click', () => chat.close('Connection cancelled. You can try again.'));
+$('room-code-input').addEventListener('input', event => {
+  const field = event.currentTarget;
+  const position = field.selectionStart;
+  field.value = field.value.toUpperCase();
+  field.setSelectionRange(position, position);
+  if (field.getAttribute('aria-invalid') === 'true') setStatus('');
+  field.removeAttribute('aria-invalid'); invitationError = false;
+  motion.address(field.value);
+});
+$('room-code-input').addEventListener('paste', event => {
+  const code = normalizeCode(event.clipboardData.getData('text'));
+  if (!code) return;
+  event.preventDefault();
+  $('room-code-input').value = code;
+  $('room-code-input').removeAttribute('aria-invalid');
+  invitationError = false; setStatus(''); motion.address(code);
+});
+
+function entryHash() {
+  let hash = location.hash;
+  if (!hash && import.meta.env.MODE === 'standalone') {
+    try { if (window.frameElement?.id === 'fm') hash = window.parent.location.hash; } catch { /* independent embedding */ }
+  }
+  return hash;
+}
+function invitationAppearance(active) {
+  document.body.classList.toggle('invited', active);
+  $('create-btn').classList.toggle('button-primary', !active);
+  $('create-btn').classList.toggle('button-secondary', active);
+  $('join-btn').classList.toggle('button-primary', active);
+  $('join-btn').classList.toggle('button-secondary', !active);
+}
+function loadCode() {
+  if (busy || chat.session) return;
+  const hash = entryHash();
+  if (!hash.startsWith('#room=')) {
+    if (invitationError) { setStatus(''); $('room-code-input').removeAttribute('aria-invalid'); invitationError = false; invitationAppearance(false); }
+    motion.address($('room-code-input').value);
+    return;
+  }
+  const raw = hash.slice(6);
+  const code = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/i.test(raw) ? raw.toUpperCase() : null;
+  invitationAppearance(Boolean(code));
+  if (code) {
+    invitationError = false;
+    $('room-code-input').value = code;
+    $('room-code-input').removeAttribute('aria-invalid');
+    setStatus(`Room ${code} ready to join`);
+  } else {
+    invitationError = true;
+    $('room-code-input').value = raw.length <= 4 ? raw.toUpperCase() : '';
+    $('room-code-input').setAttribute('aria-invalid', 'true');
+    setStatus('This invitation needs exactly four characters using 2 to 9 or A to Z, excluding I and O.', 'Invalid invitation');
+  }
+  motion.address($('room-code-input').value);
+}
+function updateRoomUrl(code = '') {
+  const url = new URL(location.href);
+  if (code) url.hash = `room=${code}`;
+  else if (url.hash.startsWith('#room=')) url.hash = '';
+  history.replaceState(null, '', url);
+  if (import.meta.env.MODE === 'standalone') {
+    try {
+      if (window.frameElement?.id === 'fm') {
+        const parentUrl = new URL(window.parent.location.href);
+        if (code) parentUrl.hash = `room=${code}`;
+        else if (parentUrl.hash.startsWith('#room=')) parentUrl.hash = '';
+        window.parent.history.replaceState(null, '', parentUrl);
+      }
+    } catch { /* the current document still owns its address */ }
+  }
+}
+window.addEventListener('hashchange', loadCode);
+loadCode();
+
+function resetCopies() {
+  copySequence++;
+  clearTimeout(copyTimer);
+  document.querySelectorAll('[data-copy-label]').forEach(label => { label.textContent = 'Copy Link'; });
+}
+function handleChange(event) {
+  switch (event.type) {
+    case 'connecting':
+      setBusy(true, event.host, event.code);
+      setStatus(event.host ? 'Opening your room…' : `Connecting to ${event.code}…`);
+      motion.address(event.code);
+      $('cancel-connect').focus({ preventScroll: true });
+      break;
+    case 'entered':
+      motion.capturePanel();
+      resetCopies();
+      setBusy(false);
+      pendingSubmission = null;
+      draftRevision++;
+      $('chat-box').replaceChildren();
+      $('empty-room').hidden = false;
+      $('new-messages').hidden = true;
+      $('room-notice').textContent = '';
+      $('msg-input').value = '';
+      $('msg-input').style.height = '';
+      $('display-code').replaceChildren(...[...event.code].map(letter => {
+        const cell = document.createElement('span'); cell.className = 'room-code-cell'; cell.textContent = letter; return cell;
+      }));
+      $('copy-code-btn').setAttribute('aria-label', `Copy room code ${event.code}`);
+      $('room-title').textContent = `Room ${event.code}`;
+      $('room-role').textContent = event.host ? 'Hosted by you' : 'Connected to host';
+      $('leave-btn').querySelector('[data-exit-label]').textContent = event.host ? 'Close Room' : 'Leave room';
+      $('lobby').hidden = true;
+      $('how-rooms-work').hidden = true;
+      $('room').hidden = false;
+      document.body.dataset.view = 'room';
+      document.title = `Room ${event.code} · 4-Char Fast Room Chat`;
+      updateRoomUrl(event.code);
+      window.scrollTo(0, 0);
+      $('room-announcement').textContent = `Room ${event.code} is open.`;
+      motion.enterRoom();
+      $('room-title').focus({ preventScroll: true });
+      updateComposer();
+      clearInterval(countdown);
+      countdown = setInterval(updateCountdown, 1000);
+      break;
+    case 'count': $('peer-count').textContent = event.count == null ? 'Count unavailable' : `${event.count} in room`; break;
+    case 'activity': expiresAt = event.expiresAt; announcedDeadline = 0; updateCountdown(); break;
+    case 'message': addMessage(event); break;
+    case 'system': addSystem(event.text); break;
+    case 'error':
+      setBusy(false);
+      setStatus(event.message, event.field === 'code' ? 'Invalid code' : 'Connection issue');
+      motion.address($('room-code-input').value);
+      if (event.field === 'code') { $('room-code-input').setAttribute('aria-invalid', 'true'); $('room-code-input').focus(); }
+      else lastTrigger?.focus({ preventScroll: true });
+      break;
+    case 'closed': returnToLobby(event.message); break;
+    case 'notice': notice(event.message); break;
+  }
+}
+function updateCountdown() {
+  if (!expiresAt || !chat.session?.entered) return;
+  const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+  $('idle-countdown').textContent = seconds > 10 ? 'Closes after 60s idle' : `${seconds}s until idle close`;
+  $('idle-countdown').classList.toggle('idle-soon', seconds <= 10);
+  if (seconds <= 10 && announcedDeadline !== expiresAt) {
+    announcedDeadline = expiresAt;
+    $('room-announcement').textContent = 'This room closes in ten seconds without new activity.';
+  }
+}
+
+function nearBottom() { const area = $('message-area'); return area.scrollHeight - area.scrollTop - area.clientHeight <= 64; }
+function followMessages() { const area = $('message-area'); area.scrollTop = area.scrollHeight; $('new-messages').hidden = true; }
+$('new-messages').addEventListener('click', followMessages);
+$('message-area').addEventListener('scroll', () => { if (nearBottom()) $('new-messages').hidden = true; }, { passive: true });
+function addMessage({ sender, text, own, localOnly }) {
+  const follow = nearBottom() || own;
+  $('empty-room').hidden = true;
+  const article = document.createElement('article'); article.className = `message${own ? ' message-own' : ''}`;
+  const meta = document.createElement('div'); meta.className = 'message-meta';
+  const name = document.createElement('bdi'); name.textContent = own ? 'You' : sender;
+  const time = document.createElement('time'); time.dateTime = new Date().toISOString();
+  time.textContent = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date());
+  meta.append(name, time);
+  const body = document.createElement('p'); body.className = 'message-body'; body.textContent = text;
+  article.append(meta, body);
+  if (localOnly) { const state = document.createElement('p'); state.className = 'message-state'; state.textContent = 'Only in this tab. No other participants connected.'; article.append(state); }
+  $('chat-box').append(article);
+  if (follow) followMessages(); else $('new-messages').hidden = false;
+  motion.message(article);
+}
+function addSystem(text) {
+  const follow = nearBottom();
+  const item = document.createElement('p'); item.className = 'system-message'; item.textContent = text;
+  $('chat-box').append(item);
+  if (follow) followMessages();
+}
+function notice(text, persistent = false, duration = 8000) {
+  const owner = chat.session;
+  if (!owner?.entered) return;
+  const sequence = ++noticeSequence;
+  clearTimeout(noticeTimer);
+  $('room-notice').textContent = text;
+  if (!persistent) noticeTimer = setTimeout(() => {
+    if (chat.session === owner && noticeSequence === sequence) $('room-notice').textContent = '';
+  }, duration);
+}
+
+async function copyValue(button, kind = 'invite') {
+  const owner = chat.session;
+  if (!owner?.entered) return;
+  const sequence = ++copySequence;
+  clearTimeout(copyTimer);
+  document.querySelectorAll('[data-copy-label]').forEach(label => { label.textContent = 'Copy Link'; });
+  const url = new URL(location.href); url.hash = `room=${owner.code}`;
+  const value = kind === 'code' ? owner.code : url.href;
+  const current = () => chat.session === owner && copySequence === sequence;
+  try {
+    await navigator.clipboard.writeText(value);
+    if (!current()) return;
+    const label = button.querySelector('[data-copy-label]');
+    if (label) label.textContent = 'Copied';
+    notice(kind === 'code' ? 'Room code copied' : 'Copied', false, 2000);
+    copyTimer = setTimeout(() => { if (current() && label) label.textContent = 'Copy Link'; }, 2000);
+  } catch {
+    if (current()) notice(kind === 'code' ? `Room code: ${value}` : `Copy this invite: ${value}`, true);
+  }
+}
+for (const id of ['copy-link-btn', 'empty-copy-link']) $(id).addEventListener('click', event => { void copyValue(event.currentTarget); });
+$('copy-code-btn').addEventListener('click', event => { void copyValue(event.currentTarget, 'code'); });
+
+function updateComposer() {
+  const input = $('msg-input'); input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 112)}px`;
+  $('send-btn').disabled = Boolean(pendingSubmission) || !chat.session?.entered || !input.value.trim();
+  $('msg-form').setAttribute('aria-busy', String(Boolean(pendingSubmission)));
+  $('send-btn').querySelector('[data-send-label]').textContent = pendingSubmission ? 'Sending…' : 'Send';
+}
+$('msg-input').addEventListener('input', () => { draftRevision++; updateComposer(); });
+$('msg-input').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('msg-form').requestSubmit(); }
+});
+$('msg-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const owner = chat.session;
+  const text = $('msg-input').value;
+  if (pendingSubmission || !owner?.entered || !text.trim()) return;
+  const submission = { id: ++submissionSequence, owner, revision: draftRevision, text };
+  pendingSubmission = submission;
+  updateComposer();
+  try {
+    const result = await chat.send(submission.text);
+    if (chat.session !== owner || pendingSubmission !== submission) return;
+    if (['accepted', 'local'].includes(result.status) && draftRevision === submission.revision) {
+      $('msg-input').value = ''; draftRevision++;
+    }
+  } finally {
+    if (chat.session === owner && pendingSubmission === submission) { pendingSubmission = null; updateComposer(); }
+  }
+});
+
+function requestExit() {
+  const owner = chat.session;
+  if (!owner?.entered || $('exit-dialog').open) return;
+  pendingExit = owner;
+  $('exit-title').textContent = owner.host ? 'Close this room?' : 'Leave this room?';
+  $('exit-description').textContent = owner.host ? 'Everyone will be disconnected and your local messages will be cleared.' : 'Your local messages will be cleared. The room stays open for the others.';
+  $('confirm-exit').textContent = owner.host ? 'Close Room' : 'Leave room';
+  $('exit-dialog').returnValue = '';
+  $('exit-dialog').showModal();
+  $('cancel-exit').focus();
+}
+function cancelExit() {
+  const owner = pendingExit; pendingExit = null;
+  $('exit-dialog').returnValue = '';
+  if ($('exit-dialog').open) $('exit-dialog').close();
+  renewExitDialog();
+  if (owner && chat.session === owner) $('leave-btn').focus();
+}
+$('leave-btn').addEventListener('click', requestExit);
+function confirmExit() {
+  const owner = pendingExit;
+  if (!$('exit-dialog').open || !owner || chat.session !== owner) return;
+  pendingExit = null;
+  $('exit-dialog').returnValue = '';
+  $('exit-dialog').close();
+  chat.close(owner.host ? 'You closed the room. Messages have been cleared.' : 'You left the room. Messages have been cleared.');
+}
+function bindExitDialog(dialog) {
+  dialog.querySelector('#cancel-exit').addEventListener('click', () => { if (dialog === exitDialog) cancelExit(); });
+  dialog.querySelector('#confirm-exit').addEventListener('click', () => { if (dialog === exitDialog) confirmExit(); });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); if (dialog === exitDialog) cancelExit(); });
+  dialog.addEventListener('close', () => {
+    if (dialog !== exitDialog || dialog.open) return;
+    const owner = pendingExit; pendingExit = null;
+    if (owner && chat.session === owner) $('leave-btn').focus();
+  });
+}
+function renewExitDialog() {
+  const previous = exitDialog;
+  previous.returnValue = '';
+  if (previous.open) previous.close();
+  const next = previous.cloneNode(true);
+  next.removeAttribute('open'); next.returnValue = '';
+  previous.replaceWith(next); exitDialog = next;
+  bindExitDialog(next);
+}
+bindExitDialog(exitDialog);
+function closeDialogs() {
+  pendingExit = null;
+  renewExitDialog();
+  $('help-dialog').returnValue = ''; if ($('help-dialog').open) $('help-dialog').close();
+}
+function returnToLobby(message) {
+  closeDialogs();
+  pendingSubmission = null; draftRevision++;
+  resetCopies(); noticeSequence++;
+  clearInterval(countdown); clearTimeout(noticeTimer); expiresAt = 0;
+  setBusy(false);
+  $('room').hidden = true; $('lobby').hidden = false; $('how-rooms-work').hidden = false;
+  $('chat-box').replaceChildren(); $('msg-input').value = ''; $('display-code').replaceChildren();
+  $('msg-form').setAttribute('aria-busy', 'false'); $('send-btn').disabled = true; $('send-btn').querySelector('[data-send-label]').textContent = 'Send';
+  $('room-announcement').textContent = ''; $('room-notice').textContent = '';
+  document.body.dataset.view = 'lobby';
+  document.title = '4-Char Fast Room Chat · A room you can share';
+  updateRoomUrl();
+  const outcome = /cancelled/i.test(message) ? 'Connection cancelled' : /^You left/.test(message) ? 'Room left' : 'Room closed';
+  setStatus(message, message ? outcome : '');
+  motion.address($('room-code-input').value);
+  lastTrigger?.focus({ preventScroll: true });
+  motion.panel();
+}
+$('how-link').addEventListener('click', event => {
+  if (!chat.session?.entered && import.meta.env.MODE !== 'standalone') return;
+  event.preventDefault();
+  const url = new URL(location.href); url.hash = 'how-rooms-work'; history.replaceState(null, '', url);
+  $('help-done').querySelector('span').textContent = chat.session?.entered ? 'Back to the room' : 'Back to the lobby';
+  $('help-dialog').showModal();
+});
+$('close-help').addEventListener('click', () => $('help-dialog').close());
+$('help-done').addEventListener('click', () => $('help-dialog').close());
+$('help-dialog').addEventListener('click', event => { if (event.target === $('help-dialog')) $('help-dialog').close(); });
+document.querySelector('.brand').addEventListener('click', event => {
+  if (chat.session?.entered) { event.preventDefault(); requestExit(); }
+  else if (import.meta.env.MODE === 'standalone') { event.preventDefault(); chat.close(''); }
+});
+window.addEventListener('pagehide', () => { if (chat.session) chat.close('The previous connection ended. Open a new room to continue.'); motion.destroy(); });
+window.addEventListener('pageshow', event => { if (event.persisted) motion = initMotion(); });
+setBusy(false);

@@ -1,0 +1,46 @@
+# Verification record
+
+Date: November 28, 2026, America/Los_Angeles.
+
+The implementation was built and exercised in Chromium on the development PC. Browser contexts are isolated, but these are not physical-phone or independent-network results. The public PeerJS service was used for signaling in the cloud and compatibility checks; the three-participant test uses a local PeerServer with real WebRTC data channels.
+
+## Executed checks
+
+| Check | Evidence achieved |
+| --- | --- |
+| Production build | `npm run build` passed |
+| Self-contained build | `npm run build:standalone` passed; scripts, styles, icons and fonts are embedded |
+| Core tests | `npm test`: 9 passed |
+| Three-browser chat | `npm run test:browser`: 13 checks passed, including host + two guests, actual group counts and relaying, literal HTML text, clipboard denial, guest exit, host closure, and the real 60-second deadline |
+| Automatic exit and dialogs | Host closure while a guest Leave dialog is open dismisses it; idle expiry with a dialog opened at 59 seconds closes the modal before the lobby returns |
+| Live cloud checks | `npm run test:cloud` passed bidirectional messages, counts, help without disconnecting, closure, short laptop layout, and available phone heights of 500/400px |
+| Accessibility states | Seven live states passed axe with zero violations: create, join, desktop/mobile empty room, desktop/mobile conversation, help |
+| Draft and operation ownership | `npm run test:ownership`: 9 checks passed with deliberately held/rejected encryption and clipboard promises; actual successful encryption still uses Web Crypto |
+| Partial sends | Core tests verified each recipient is attempted in both failure orders, one local append after partial handoff, uncertain all-send failure, preparation failure, and host-only labeling |
+| Responsive and fallback checks | `npm run test:fallbacks` passed widths 320/390/768/1024/1440/1920, first-screen primary action, navigation/back, live reduced-motion changes, missing WebGL/fonts/cryptography, context loss, no-JavaScript content, and deep 404s |
+| Original-client compatibility | `npm run test:compatibility` passed updated host/original guest and original host/updated guest using baseline `47211f8` |
+| SVG entry point | `npm run test:standalone` passed invite copying/prefill, a second SVG guest, real messages, and brand navigation/closure |
+| Metadata and HTTP | Distinct titles/descriptions, canonical links, 200 responses for pages/icons/sitemap/robots/OG image, a real styled HTTP 404, and a 1200×630 PNG were measured |
+
+The original-client test supplies the old PeerJS 1.5.5 CDN script from the same installed version; original application logic is unchanged. The SVG test substitutes only the not-yet-published CDN HTML response with the generated local document. These substitutions are recorded in their reports. Neither test claims that the branch has been merged or deployed.
+
+The operation-ownership checks use controlled fault injection for promise scheduling/rejection. They are separate from the real transport checks. A connection accepting a `send` call does not establish remote receipt, and the interface does not display delivered/read badges.
+
+## Production design evidence
+
+The initial visual pass identified a broken guide/back path, brand-label mismatch, missing selected-control hover feedback, mobile action placement, and narrow-screen spacing. Those were corrected. Later independent reviews identified state continuity, the phone's idle disclosure, ambiguous empty tiles, competing headings during page fades, repeated technical prose, and a stale guide label. The final refinement labels an interactive invitation preview, carries its four address cells into the live room, clears outgoing headings before incoming ones, distinguishes status feedback, and shows the idle limit next to the entry actions. The guide names the actual control, and help is shorter and action-oriented.
+
+Local evidence is stored in ignored `.jury/` and `test-results/`. Production captures cover the lobby, guide and designed 404 at desktop, a throttled 390px phone, reduced motion, keyboard focus, hover pairs, navigation frames, and actual room states. The independent score card is linked from the final handoff; it is an estimate and is not affiliated with Awwwards.
+
+The final three-page layout capture measured mobile LCP of 860ms (lobby), 756ms (guide), and 684ms (404), mobile CLS 0, approximately 60fps, zero console errors, zero axe violations, no horizontal overflow or small-target findings, visible keyboard focus, and complete reduced-motion content. The subsequent help-copy edit was recaptured in the product states and rechecked with the cloud accessibility test. The static audit on the final build returned zero failures and zero warnings. Foreground content stays still at rest; the slow grid is intentionally subtle.
+
+The actual loaded lobby, including its delayed WebGL module, was 213,580 bytes under a calculated gzip transfer estimate, with 168,014 bytes of JavaScript. The local preview sends uncompressed responses; this estimate compresses actual response bodies and counts WOFF2/images at their transferred sizes. Static audit totals omit delayed modules, so they are not used as the whole-page weight claim.
+
+Axe requested manual contrast review for the title and its secondary line because it could not establish their backdrop. A separate rendered-pixel measurement found a uniform RGB(11,11,11) background across the title rectangle, with computed text colors RGB(241,241,241) and RGB(182,182,182): contrast ratios 17.43:1 and 9.71:1. This is separate manual evidence; the automated incomplete entries are retained.
+
+## Practical limits
+
+- No production deployment or merge is included. `SITE_URL` defaults to the local preview and must be set before publishing.
+- Physical Safari/iOS/Android keyboards, independent remote devices/networks, and field performance have not been exercised. Reduced available heights and browser device simulation were tested.
+- The four-character code is not a strong secret. This is a casual room chat, not a security certification. There is no claim of deletion from another participant's device.
+- No Unicorn Studio project ID/export was supplied. The complete background is implemented locally in Three.js, with a static fallback.

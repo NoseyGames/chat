@@ -1,0 +1,110 @@
+# 4-Char Fast Room Chat
+
+A temporary browser chat with four-character room codes. The interface uses matte monochrome surfaces, locally bundled Space Grotesk typography, a quiet perspective grid, and a live invitation preview that carries the four-part address into the conversation.
+
+![Monochrome room-chat lobby](docs/preview-desktop.png)
+
+The requested 16-competitor Arena selected “A room you can hand to someone” after four rounds. The complete winning specification and implementation decisions are in `DESIGN.md`.
+
+Executed browser checks and their limits are recorded in [VERIFICATION.md](VERIFICATION.md).
+
+## Run
+
+Use Node.js 24 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+To view the production build:
+
+```sh
+npm run build
+npm run preview
+```
+
+The production preview runs at `http://127.0.0.1:4400/`. It serves the designed 404 with an actual HTTP 404 status.
+
+## Build and deploy
+
+Set `SITE_URL` to the final public URL, including its path and a trailing slash, before building. This configures asset paths, canonical URLs, the Open Graph image URL, robots, and sitemap. The development default is `http://127.0.0.1:4400/`.
+
+PowerShell example:
+
+```powershell
+$env:SITE_URL = 'https://your-domain.test/chat/'
+npm run build
+```
+
+Publish the contents of `dist/` to a static host with HTTPS. Configure the host to serve `404.html` for missing routes while retaining status 404. A client-side catch-all rewrite to status 200 is unnecessary. Deployment is separate from this redesign.
+
+### Existing SVG entry point
+
+`index.svg` still loads a complete HTML document. Its CDN target is now the generated, checked-in `standalone.html` so it can load the redesigned application without a development server or a directory of relative script imports.
+
+After changing the app, regenerate that document:
+
+```sh
+npm run build:standalone
+```
+
+The standalone document includes the app’s JavaScript, CSS, icons, and two font files. The standard `dist/` build loads the optional Three.js and PeerJS modules on demand. Both use the same source. The SVG’s CDN URL uses `main`; branch changes reach that URL after merging. Open the standalone document over HTTPS or a localhost server so browser connection and cryptography APIs are available.
+
+## What the chat does
+
+- Creates and joins rooms using the existing unambiguous four-character alphabet
+- Uses the original PeerJS room prefix and AES-256-GCM/PBKDF2 packet format
+- Relays group messages through the host and distributes the actual participant count
+- Copies room codes and invite links, with a selectable fallback if clipboard access fails
+- Clears local messages and keys when leaving, on page exit, and after 60 seconds of inactivity
+- Handles connection failures, cancellation, and a finite connection deadline
+- Supports keyboard navigation, native code selection/paste, Enter to send, Shift+Enter for a line break, touch, and reduced motion
+- Keeps an active connection open while the help dialog is displayed
+- Preserves newer drafts during asynchronous sending and distinguishes partial, failed, and local-only handoffs without delivery/read claims
+- Scopes clipboard feedback to the originating room and newest copy operation
+- Confirms manual exit and dismisses that dialog before automatic expiry or disconnection returns focus to the lobby
+
+The app stores message history only in page memory. Participants can copy messages. The key comes from a short code, so the room is intended for casual conversation, and anyone with that code can join. Closing the host’s room disconnects guests; a guest’s departure clears that guest’s view.
+
+PeerJS Cloud is the default signaling service. Connections depend on the browsers and their networks; WebRTC may be blocked by some networks. An optional private PeerServer can be configured at build time with `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH`, and `VITE_PEER_SECURE`. Use secure signaling for an HTTPS production deployment.
+
+## Validation
+
+```sh
+npm test
+npm run test:browser
+npm run test:cloud
+npm run test:fallbacks
+npm run test:standalone
+npm run test:compatibility
+npm run test:ownership
+```
+
+`npm test` checks code validation, AES-GCM packet compatibility and tamper rejection, membership, message relaying, stale-session cancellation, failure recovery, and idle cleanup.
+
+`npm run test:browser` builds an isolated test variant and opens three browser sessions against a local PeerServer. The transport is real WebRTC. It exercises group messaging, clipboard success and denied-permission feedback, text rendering, mobile layout, reduced motion, leave/close behavior, and the real 60-second deadline. Allow roughly 90 seconds. If no browser is installed, run `npx playwright install chromium` once.
+
+`npm run test:cloud` tests the running production preview using the default public PeerJS service from two isolated contexts on the same PC. It checks bidirectional messages, room counts, help without disconnecting, and host closure, and runs axe against seven interface states. It is separate from CI because it depends on a public service.
+
+`npm run test:fallbacks` checks widths from 320 to 1920 pixels, primary-action placement, guide/back navigation, live changes to reduced motion, WebGL failure and context loss, the no-JavaScript view, and styled deep 404 routes.
+
+`npm run test:standalone` verifies the self-contained build and the existing SVG loader. Until the branch is merged, the test substitutes the SVG’s CDN response with the local generated HTML. Browser cryptography and PeerJS Cloud still run normally, and the SVG opens and closes a real room.
+
+`npm run test:compatibility` reads the original client from Git commit `47211f8` and pairs it with the updated app in both host/guest directions through PeerJS Cloud. It needs that commit in local Git history. The old client’s PeerJS CDN download is supplied from the same installed 1.5.5 package; its application logic runs unchanged. Membership updates use a compatible system packet, so old clients receive readable text.
+
+`npm run test:ownership` deliberately holds and rejects encryption/clipboard promises to check draft revisions, duplicate-submit protection, stale completions after leaving, feedback timers, detached exit callbacks, and strict invitation fragments. Successful held encryption still uses real Web Crypto. These are controlled fault tests; ordinary message transport is checked separately with real WebRTC.
+
+Browser reports and screenshots go into ignored `test-results/`. The independent visual reviews and measurements are under ignored `.jury/`; the Arena record is under ignored `.arena/` in the working checkout. GitHub Actions runs unit tests and the production build.
+
+## Design and asset credits
+
+- Space Grotesk by Florian Karsten and the Space Grotesk Project Authors, SIL Open Font License; bundled locally via Fontsource
+- IBM Plex Mono by IBM, SIL Open Font License; bundled locally via Fontsource
+- Solar icons by [480 Design](https://www.figma.com/community/file/1166831539721848736), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via Iconify; only used symbols are included in the build
+- Unslop workflow by [Damir Sokolovsky, @heydamir](https://x.com/heydamir), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Original four-cell mark, layout, and procedural perspective grid made for this app
+
+Motion uses one GSAP ticker. Page and transcript scrolling stay native, following the winning direction for this utility. When a connection opens, the four address cells carry the actual code into the room toolbar; reduced motion enters immediately. Three.js renders one bounded grid and sparse dust, caps resolution and frame rate, pauses when hidden or inside the room, handles context loss, and disposes its resources. Reduced motion uses a static perspective treatment. Unicorn Studio guidance informed sizing, layering, rendering budgets, and fallbacks; no project ID or scene export was supplied, so the scene is implemented locally in Three.js.
+
+There are no generated people, customer logos, testimonials, invented usage figures, or placeholder imagery. Font license texts are in `LICENSES/`.
