@@ -7,6 +7,7 @@ A temporary browser chat with four-character room codes. The interface uses matt
 The requested 16-competitor Arena selected “A room you can hand to someone” after four rounds. The complete winning specification and implementation decisions are in `DESIGN.md`.
 
 Executed browser checks and their limits are recorded in [VERIFICATION.md](VERIFICATION.md).
+The [independent design scorecard](docs/jury-scorecard.md) retains the critic's actual scores and remaining design opportunities.
 
 ## Run
 
