@@ -10,7 +10,7 @@ The implementation was built and exercised in Chromium on the development PC. Br
 | --- | --- |
 | Production build | `npm run build` passed |
 | Self-contained build | `npm run build:standalone` passed; scripts, styles, icons and fonts are embedded |
-| Core tests | `npm test`: 9 passed |
+| Core tests | `npm test`: 16 passed, covering nine private-room cases and seven public-chat cases |
 | Three-browser chat | `npm run test:browser`: 13 checks passed, including host + two guests, actual group counts and relaying, literal HTML text, clipboard denial, guest exit, host closure, and the real 60-second deadline |
 | Automatic exit and dialogs | Host closure while a guest Leave dialog is open dismisses it; idle expiry with a dialog opened at 59 seconds closes the modal before the lobby returns |
 | Live cloud checks | `npm run test:cloud` passed bidirectional messages, counts, help without disconnecting, closure, short laptop layout, and available phone heights of 500/400px |
@@ -37,6 +37,16 @@ The final three-page layout capture measured mobile LCP of 860ms (lobby), 756ms 
 The actual loaded lobby, including its delayed WebGL module, was about 214KB under a calculated gzip transfer estimate, with 168,014 bytes of JavaScript. The local preview sends uncompressed responses; this estimate compresses actual response bodies and counts WOFF2/images at their transferred sizes. Static audit totals omit delayed modules, so they are not used as the whole-page weight claim.
 
 Axe requested manual contrast review for the title and its secondary line because it could not establish their backdrop. A separate rendered-pixel measurement found a uniform RGB(11,11,11) background across the title rectangle, with computed text colors RGB(241,241,241) and RGB(182,182,182): contrast ratios 17.43:1 and 9.71:1. This is separate manual evidence; the automated incomplete entries are retained.
+
+## Public Chat addition
+
+The shared chat uses one fixed PeerJS address and the `#public` link. Its public protocol is separate from private-room encryption, with no public idle timer. The relay sends up to 50 recent in-memory messages on joining. Remaining browsers converge on one replacement when the relay leaves or loses signaling; drafts and local transcripts stay in place during reconnecting.
+
+The public unit tests exercise simultaneous joining, membership and relaying, relay departure, broker-identity loss, bounded/deduplicated history, rate rejection and relay echoes, stale startup, and finite connection deadlines. The full `test:public` browser run passed ten checks with real WebRTC and a local PeerServer, including an actual 65-second wait. Four public states passed axe without violations. The private thirteen-check browser suite also passed again, including its real 60-second expiry.
+
+The standalone/SVG test additionally joined Public Chat through the default public PeerJS service in two owned contexts, copied a `#public` link, exchanged a message, and continued after the first relay left. Only the unpublished CDN document body is substituted; signaling and data connections are real. The two public test contexts were the only observed participants. Public history is ephemeral and disappears when all browsers leave; this is not an always-on server or permanent archive.
+
+The original independent scorecard and its LCP/weight numbers describe the earlier private-room redesign. They have not been reused as a fresh score or performance certification for this addition. The updated build, public/private browser checks, responsive/fallback checks, and static audit were exercised separately.
 
 ## Practical limits
 

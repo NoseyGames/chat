@@ -1,13 +1,16 @@
 import './fonts.css';
 import './style.css';
 import { RoomChat, normalizeCode } from './chat.js';
+import { PublicChat } from './public-chat.js';
 import { renderIcons } from './icons.js';
 import { initMotion } from './motion.js';
 
 renderIcons();
 let motion = initMotion();
 const $ = id => document.getElementById(id);
-const chat = new RoomChat({ onChange: handleChange });
+const privateChat = new RoomChat({ onChange: event => { if (chat === privateChat) handleChange(event); } });
+const publicChat = new PublicChat({ onChange: event => { if (chat === publicChat) handleChange(event); } });
+let chat = privateChat;
 let busy = false;
 let invitationError = false;
 let pendingSubmission = null;
@@ -43,23 +46,35 @@ updateViewport();
 window.visualViewport?.addEventListener('resize', updateViewport);
 window.addEventListener('resize', updateViewport);
 
-function setBusy(value, host = true, code = '') {
+function setBusy(value, host = true, code = '', isPublic = false) {
   busy = value;
   $('entry-panel').setAttribute('aria-busy', String(value));
-  for (const id of ['create-btn', 'join-btn', 'username', 'room-code-input']) $(id).disabled = value;
+  for (const id of ['public-btn', 'create-btn', 'join-btn', 'username', 'room-code-input']) $(id).disabled = value;
   $('cancel-connect').hidden = !value;
-  $('create-btn').querySelector('.button-label').textContent = value && host ? 'Creating room…' : 'Create 4-Char Room';
-  $('join-btn').querySelector('.button-label').textContent = value && !host ? `Joining ${code}…` : 'Join Room';
+  $('public-btn').querySelector('.button-label').textContent = value && isPublic ? 'Joining Public Chat…' : 'Join Public Chat';
+  $('create-btn').querySelector('.button-label').textContent = value && host && !isPublic ? 'Creating room…' : 'Create 4-Char Room';
+  $('join-btn').querySelector('.button-label').textContent = value && !host && !isPublic ? `Joining ${code}…` : 'Join Room';
 }
 
 function start(host) {
   if (busy) return;
+  chat.destroy(); chat = privateChat;
   lastTrigger = $(host ? 'create-btn' : 'join-btn');
   void chat.open({ host, name: $('username').value, code: $('room-code-input').value });
 }
+function startPublic() {
+  if (busy) return;
+  chat.destroy(); chat = publicChat;
+  invitationAppearance(false);
+  lastTrigger = $('public-btn');
+  void chat.open({ name: $('username').value });
+}
+$('public-form').addEventListener('submit', event => { event.preventDefault(); startPublic(); });
 $('create-form').addEventListener('submit', event => { event.preventDefault(); start(true); });
 $('join-form').addEventListener('submit', event => { event.preventDefault(); start(false); });
-$('username').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); start(!document.body.classList.contains('invited')); } });
+$('username').addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); if (document.body.classList.contains('invited')) start(false); else startPublic(); }
+});
 $('cancel-connect').addEventListener('click', () => chat.close('Connection cancelled. You can try again.'));
 $('room-code-input').addEventListener('input', event => {
   const field = event.currentTarget;
@@ -88,14 +103,20 @@ function entryHash() {
 }
 function invitationAppearance(active) {
   document.body.classList.toggle('invited', active);
-  $('create-btn').classList.toggle('button-primary', !active);
-  $('create-btn').classList.toggle('button-secondary', active);
+  $('public-btn').classList.toggle('button-primary', !active);
+  $('public-btn').classList.toggle('button-secondary', active);
   $('join-btn').classList.toggle('button-primary', active);
   $('join-btn').classList.toggle('button-secondary', !active);
 }
 function loadCode() {
   if (busy || chat.session) return;
   const hash = entryHash();
+  if (hash === '#public') {
+    invitationAppearance(false); invitationError = false;
+    $('room-code-input').removeAttribute('aria-invalid');
+    setStatus('One shared conversation. Join Public Chat to meet everyone.');
+    return;
+  }
   if (!hash.startsWith('#room=')) {
     if (invitationError) { setStatus(''); $('room-code-input').removeAttribute('aria-invalid'); invitationError = false; invitationAppearance(false); }
     motion.address($('room-code-input').value);
@@ -119,15 +140,15 @@ function loadCode() {
 }
 function updateRoomUrl(code = '') {
   const url = new URL(location.href);
-  if (code) url.hash = `room=${code}`;
-  else if (url.hash.startsWith('#room=')) url.hash = '';
+  if (code) url.hash = code === 'public' ? 'public' : `room=${code}`;
+  else if (url.hash.startsWith('#room=') || url.hash === '#public') url.hash = '';
   history.replaceState(null, '', url);
   if (import.meta.env.MODE === 'standalone') {
     try {
       if (window.frameElement?.id === 'fm') {
         const parentUrl = new URL(window.parent.location.href);
-        if (code) parentUrl.hash = `room=${code}`;
-        else if (parentUrl.hash.startsWith('#room=')) parentUrl.hash = '';
+        if (code) parentUrl.hash = code === 'public' ? 'public' : `room=${code}`;
+        else if (parentUrl.hash.startsWith('#room=') || parentUrl.hash === '#public') parentUrl.hash = '';
         window.parent.history.replaceState(null, '', parentUrl);
       }
     } catch { /* the current document still owns its address */ }
@@ -144,9 +165,9 @@ function resetCopies() {
 function handleChange(event) {
   switch (event.type) {
     case 'connecting':
-      setBusy(true, event.host, event.code);
-      setStatus(event.host ? 'Opening your room…' : `Connecting to ${event.code}…`);
-      motion.address(event.code);
+      setBusy(true, event.host, event.code, event.public);
+      setStatus(event.public ? 'Finding the public conversation…' : event.host ? 'Opening your room…' : `Connecting to ${event.code}…`);
+      if (!event.public) motion.address(event.code);
       $('cancel-connect').focus({ preventScroll: true });
       break;
     case 'entered':
@@ -161,28 +182,46 @@ function handleChange(event) {
       $('room-notice').textContent = '';
       $('msg-input').value = '';
       $('msg-input').style.height = '';
-      $('display-code').replaceChildren(...[...event.code].map(letter => {
+      $('display-code').replaceChildren(...[...(event.public ? '' : event.code)].map(letter => {
         const cell = document.createElement('span'); cell.className = 'room-code-cell'; cell.textContent = letter; return cell;
       }));
       $('copy-code-btn').setAttribute('aria-label', `Copy room code ${event.code}`);
-      $('room-title').textContent = `Room ${event.code}`;
-      $('room-role').textContent = event.host ? 'Hosted by you' : 'Connected to host';
-      $('leave-btn').querySelector('[data-exit-label]').textContent = event.host ? 'Close Room' : 'Leave room';
+      $('copy-code-btn').hidden = Boolean(event.public);
+      $('room-title').textContent = event.public ? 'Public Chat' : `Room ${event.code}`;
+      $('room-role').textContent = event.public ? 'Open to everyone' : event.host ? 'Hosted by you' : 'Connected to host';
+      $('leave-btn').querySelector('[data-exit-label]').textContent = event.public ? 'Leave chat' : event.host ? 'Close Room' : 'Leave room';
+      $('room-scope').textContent = event.public ? 'One shared conversation' : 'Temporary by design';
+      $('idle-countdown').textContent = event.public ? 'No idle limit' : 'Closes after 60s idle';
+      $('idle-countdown').classList.remove('idle-soon');
+      $('empty-room').querySelector('h3').textContent = event.public ? 'You’re in the public chat.' : 'Room open';
+      $('empty-room').querySelector('p').textContent = event.public ? 'Say hello. Everyone joins this same conversation.' : 'Copy the link to invite someone.';
+      $('history-caption').textContent = event.public ? 'Public messages · Recent history only' : 'Your local history clears when you leave.';
       $('lobby').hidden = true;
       $('how-rooms-work').hidden = true;
       $('room').hidden = false;
       document.body.dataset.view = 'room';
-      document.title = `Room ${event.code} · 4-Char Fast Room Chat`;
-      updateRoomUrl(event.code);
+      document.body.dataset.mode = event.public ? 'public' : 'private';
+      document.title = event.public ? 'Public Chat · 4-Char Fast Room Chat' : `Room ${event.code} · 4-Char Fast Room Chat`;
+      updateRoomUrl(event.public ? 'public' : event.code);
       window.scrollTo(0, 0);
-      $('room-announcement').textContent = `Room ${event.code} is open.`;
+      $('room-announcement').textContent = event.public ? 'You joined Public Chat. Messages are public.' : `Room ${event.code} is open.`;
       motion.enterRoom();
       $('room-title').focus({ preventScroll: true });
       updateComposer();
       clearInterval(countdown);
-      countdown = setInterval(updateCountdown, 1000);
+      if (!event.public) countdown = setInterval(updateCountdown, 1000);
       break;
-    case 'count': $('peer-count').textContent = event.count == null ? 'Count unavailable' : `${event.count} in room`; break;
+    case 'reconnecting':
+      $('room-role').textContent = 'Reconnecting…';
+      $('peer-count').textContent = 'Count unavailable';
+      notice('Reconnecting to Public Chat. Your current view stays here.', true);
+      updateComposer(); break;
+    case 'reconnected':
+      $('room-role').textContent = 'Open to everyone';
+      $('room-notice').textContent = ''; noticeSequence++; clearTimeout(noticeTimer);
+      $('room-announcement').textContent = 'Public Chat reconnected.';
+      updateComposer(); break;
+    case 'count': $('peer-count').textContent = event.count == null ? 'Count unavailable' : `${event.count}${event.public ? ' online' : ' in room'}`; break;
     case 'activity': expiresAt = event.expiresAt; announcedDeadline = 0; updateCountdown(); break;
     case 'message': addMessage(event); break;
     case 'system': addSystem(event.text); break;
@@ -212,19 +251,21 @@ function nearBottom() { const area = $('message-area'); return area.scrollHeight
 function followMessages() { const area = $('message-area'); area.scrollTop = area.scrollHeight; $('new-messages').hidden = true; }
 $('new-messages').addEventListener('click', followMessages);
 $('message-area').addEventListener('scroll', () => { if (nearBottom()) $('new-messages').hidden = true; }, { passive: true });
-function addMessage({ sender, text, own, localOnly }) {
+function addMessage({ sender, text, own, localOnly, timestamp }) {
   const follow = nearBottom() || own;
   $('empty-room').hidden = true;
   const article = document.createElement('article'); article.className = `message${own ? ' message-own' : ''}`;
   const meta = document.createElement('div'); meta.className = 'message-meta';
   const name = document.createElement('bdi'); name.textContent = own ? 'You' : sender;
-  const time = document.createElement('time'); time.dateTime = new Date().toISOString();
-  time.textContent = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const date = new Date(timestamp || Date.now());
+  const time = document.createElement('time'); time.dateTime = date.toISOString();
+  time.textContent = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(date);
   meta.append(name, time);
   const body = document.createElement('p'); body.className = 'message-body'; body.textContent = text;
   article.append(meta, body);
   if (localOnly) { const state = document.createElement('p'); state.className = 'message-state'; state.textContent = 'Only in this tab. No other participants connected.'; article.append(state); }
   $('chat-box').append(article);
+  if (chat.session?.public && $('chat-box').children.length > 200) $('chat-box').firstElementChild.remove();
   if (follow) followMessages(); else $('new-messages').hidden = false;
   motion.message(article);
 }
@@ -251,7 +292,7 @@ async function copyValue(button, kind = 'invite') {
   const sequence = ++copySequence;
   clearTimeout(copyTimer);
   document.querySelectorAll('[data-copy-label]').forEach(label => { label.textContent = 'Copy Link'; });
-  const url = new URL(location.href); url.hash = `room=${owner.code}`;
+  const url = new URL(location.href); url.hash = owner.public ? 'public' : `room=${owner.code}`;
   const value = kind === 'code' ? owner.code : url.href;
   const current = () => chat.session === owner && copySequence === sequence;
   try {
@@ -270,7 +311,7 @@ $('copy-code-btn').addEventListener('click', event => { void copyValue(event.cur
 
 function updateComposer() {
   const input = $('msg-input'); input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 112)}px`;
-  $('send-btn').disabled = Boolean(pendingSubmission) || !chat.session?.entered || !input.value.trim();
+  $('send-btn').disabled = Boolean(pendingSubmission) || !chat.session?.entered || chat.session?.ready === false || !input.value.trim();
   $('msg-form').setAttribute('aria-busy', String(Boolean(pendingSubmission)));
   $('send-btn').querySelector('[data-send-label]').textContent = pendingSubmission ? 'Sending…' : 'Send';
 }
@@ -282,7 +323,7 @@ $('msg-form').addEventListener('submit', async event => {
   event.preventDefault();
   const owner = chat.session;
   const text = $('msg-input').value;
-  if (pendingSubmission || !owner?.entered || !text.trim()) return;
+  if (pendingSubmission || !owner?.entered || owner.ready === false || !text.trim()) return;
   const submission = { id: ++submissionSequence, owner, revision: draftRevision, text };
   pendingSubmission = submission;
   updateComposer();
@@ -301,9 +342,9 @@ function requestExit() {
   const owner = chat.session;
   if (!owner?.entered || $('exit-dialog').open) return;
   pendingExit = owner;
-  $('exit-title').textContent = owner.host ? 'Close this room?' : 'Leave this room?';
-  $('exit-description').textContent = owner.host ? 'Everyone will be disconnected and your local messages will be cleared.' : 'Your local messages will be cleared. The room stays open for the others.';
-  $('confirm-exit').textContent = owner.host ? 'Close Room' : 'Leave room';
+  $('exit-title').textContent = owner.public ? 'Leave Public Chat?' : owner.host ? 'Close this room?' : 'Leave this room?';
+  $('exit-description').textContent = owner.public ? 'Your local view will be cleared. The public conversation stays open for others.' : owner.host ? 'Everyone will be disconnected and your local messages will be cleared.' : 'Your local messages will be cleared. The room stays open for the others.';
+  $('confirm-exit').textContent = owner.public ? 'Leave chat' : owner.host ? 'Close Room' : 'Leave room';
   $('exit-dialog').returnValue = '';
   $('exit-dialog').showModal();
   $('cancel-exit').focus();
@@ -322,7 +363,7 @@ function confirmExit() {
   pendingExit = null;
   $('exit-dialog').returnValue = '';
   $('exit-dialog').close();
-  chat.close(owner.host ? 'You closed the room. Messages have been cleared.' : 'You left the room. Messages have been cleared.');
+  chat.close(owner.public ? 'You left Public Chat. Your local messages have been cleared.' : owner.host ? 'You closed the room. Messages have been cleared.' : 'You left the room. Messages have been cleared.');
 }
 function bindExitDialog(dialog) {
   dialog.querySelector('#cancel-exit').addEventListener('click', () => { if (dialog === exitDialog) cancelExit(); });
@@ -373,6 +414,9 @@ $('how-link').addEventListener('click', event => {
   event.preventDefault();
   const url = new URL(location.href); url.hash = 'how-rooms-work'; history.replaceState(null, '', url);
   $('help-done').querySelector('span').textContent = chat.session?.entered ? 'Back to the room' : 'Back to the lobby';
+  $('help-title').replaceChildren(chat.session?.public ? 'One public chat.' : 'A little room.', document.createElement('br'), chat.session?.public ? 'Everyone is welcome.' : 'A few things to know.');
+  $('private-help').hidden = Boolean(chat.session?.public);
+  $('public-help').hidden = !chat.session?.public;
   $('help-dialog').showModal();
 });
 $('close-help').addEventListener('click', () => $('help-dialog').close());

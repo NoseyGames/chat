@@ -1,13 +1,13 @@
 # 4-Char Fast Room Chat
 
-A temporary browser chat with four-character room codes. The interface uses matte monochrome surfaces, locally bundled Space Grotesk typography, a quiet perspective grid, and a live invitation preview that carries the four-part address into the conversation.
+A browser chat with one shared Public Chat and temporary private rooms with four-character codes. The interface uses matte monochrome surfaces, locally bundled Space Grotesk typography, a quiet perspective grid, and a live invitation preview that carries the four-part address into a private conversation.
 
 ![Monochrome room-chat lobby](docs/preview-desktop.png)
 
 The requested 16-competitor Arena selected “A room you can hand to someone” after four rounds. The complete winning specification and implementation decisions are in `DESIGN.md`.
 
 Executed browser checks and their limits are recorded in [VERIFICATION.md](VERIFICATION.md).
-The [independent design scorecard](docs/jury-scorecard.md) retains the critic's actual scores and remaining design opportunities.
+The [independent design scorecard](docs/jury-scorecard.md) retains the earlier redesign's actual scores and remaining design opportunities; it predates the Public Chat addition.
 
 ## Run
 
@@ -54,11 +54,12 @@ The standalone document includes the app’s JavaScript, CSS, icons, and two fon
 
 ## What the chat does
 
+- Offers one Public Chat destination for everyone, with recent messages, actual online counts and automatic relay replacement
 - Creates and joins rooms using the existing unambiguous four-character alphabet
 - Uses the original PeerJS room prefix and AES-256-GCM/PBKDF2 packet format
 - Relays group messages through the host and distributes the actual participant count
 - Copies room codes and invite links, with a selectable fallback if clipboard access fails
-- Clears local messages and keys when leaving, on page exit, and after 60 seconds of inactivity
+- Clears a local view on exit; private rooms also clear messages and keys after 60 seconds of inactivity
 - Handles connection failures, cancellation, and a finite connection deadline
 - Supports keyboard navigation, native code selection/paste, Enter to send, Shift+Enter for a line break, touch, and reduced motion
 - Keeps an active connection open while the help dialog is displayed
@@ -66,7 +67,17 @@ The standalone document includes the app’s JavaScript, CSS, icons, and two fon
 - Scopes clipboard feedback to the originating room and newest copy operation
 - Confirms manual exit and dismisses that dialog before automatic expiry or disconnection returns focus to the lobby
 
-The app stores message history only in page memory. Participants can copy messages. The key comes from a short code, so the room is intended for casual conversation, and anyone with that code can join. Closing the host’s room disconnects guests; a guest’s departure clears that guest’s view.
+The app stores message history only in page memory. Participants can copy messages. In a private room the key comes from a short code, so the room is intended for casual conversation, and anyone with that code can join. Closing a private host’s room disconnects guests; a guest’s departure clears that guest’s view.
+
+### One Public Chat
+
+![Public Chat conversation](docs/preview-public-desktop.png)
+
+Join Public Chat uses the single fixed PeerJS address `noseygames-chat-public-v1`. The shared link is `#public`; it opens the same destination rather than generating a room code. Everyone using the default signaling service joins that destination. A custom PeerServer must be the same for all visitors who should share a chat.
+
+The first visitor relays messages. If that browser leaves or loses its broker connection, the remaining visitors reconnect and exactly one claims the same address. The former relay destroys its data channels before rejoining, avoiding separate old/new conversations. Reconnecting preserves the visitor’s draft and local transcript. The next relay retains its recent in-memory history; a new visitor receives up to 50 messages. Public Chat has no 60-second idle timer. Leaving clears the local view, and history disappears when all browsers leave. This is a browser-relayed live conversation, with no always-on server or permanent archive.
+
+Public messages use a separate, explicitly public protocol; the private-room AES-GCM format is unchanged. A public submission waits for the relay’s echo before an unchanged draft clears. A rate rejection preserves the draft, duplicate pending submits are ignored, and interrupted/unconfirmed sends are never automatically replayed. The relay validates message fields and bounds recent history; the UI renders public names and text literally. Echo confirms relay acceptance, not delivery to every participant. These controls are not an account or moderation system.
 
 PeerJS Cloud is the default signaling service. Connections depend on the browsers and their networks; WebRTC may be blocked by some networks. An optional private PeerServer can be configured at build time with `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH`, and `VITE_PEER_SECURE`. Use secure signaling for an HTTPS production deployment.
 
@@ -80,6 +91,7 @@ npm run test:fallbacks
 npm run test:standalone
 npm run test:compatibility
 npm run test:ownership
+npm run test:public
 ```
 
 `npm test` checks code validation, AES-GCM packet compatibility and tamper rejection, membership, message relaying, stale-session cancellation, failure recovery, and idle cleanup.
@@ -97,6 +109,8 @@ npm run test:ownership
 `npm run test:ownership` deliberately holds and rejects encryption/clipboard promises to check draft revisions, duplicate-submit protection, stale completions after leaving, feedback timers, detached exit callbacks, and strict invitation fragments. Successful held encryption still uses real Web Crypto. These are controlled fault tests; ordinary message transport is checked separately with real WebRTC.
 
 Browser reports and screenshots go into ignored `test-results/`. The independent visual reviews and measurements are under ignored `.jury/`; the Arena record is under ignored `.arena/` in the working checkout. GitHub Actions runs unit tests and the production build.
+
+`npm run test:public` uses an isolated local PeerServer with real WebRTC: simultaneous joining, single-relay convergence, membership, recent history, literal text, share links, public help/accessibility, relay departure, draft preservation, private-room separation and a real 65-second idle wait. `node tests/public-browser.mjs --quick` repeats the interaction checks without repeating that wall-clock wait. Public protocol unit tests also exercise broker identity loss, bounded history, relay acknowledgments/rate rejection, cancellation and connection deadlines.
 
 ## Design and asset credits
 

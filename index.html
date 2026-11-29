@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#0b0b0b" />
-  <meta name="description" content="Create a temporary peer-to-peer chat room, share four characters, and talk. No account required. Your local history clears when you leave." />
+  <meta name="description" content="Join one Public Chat for everyone, or create a private room and share four characters. No account required. Your local view clears when you leave." />
   <meta property="og:title" content="4-Char Fast Room Chat" />
-  <meta property="og:description" content="Create a room. Share four characters. Talk." />
+  <meta property="og:description" content="One chat for everyone. Or four characters for your own room." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="./og.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -28,17 +28,19 @@
       <p id="room-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
       <section class="lobby" id="lobby" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="context"><span class="status-square" aria-hidden="true"></span> A room you can hand to someone</p>
+          <p class="context"><span class="status-square" aria-hidden="true"></span> Everyone, or just your people</p>
           <h2 id="hero-title">4-Char Fast <br /><span>Room Chat</span></h2>
-          <p class="hero-description">Create a room. Share four characters. Talk.</p>
-          <div class="hero-footnote"><span data-icon="clock-circle-linear"></span><p>Here for the conversation.<br />Closes after 60 seconds of inactivity.</p></div>
+          <p class="hero-description">One chat for everyone. Or four characters for your own room.</p>
+          <div class="hero-footnote"><span data-icon="users-group-rounded-linear"></span><p>One public chat for everyone.<br />Private rooms for your own conversation.</p></div>
           <figure class="address-preview" aria-hidden="true"><figcaption><span>A shared address</span><span id="address-caption">Example</span></figcaption><div class="address-motif"><i><span>A</span></i><i><span>7</span></i><i><span>K</span></i><i><span>9</span></i></div><p>Four characters. One place to meet.</p></figure>
         </div>
         <div class="entry-wrap">
           <div class="entry-panel" id="entry-panel">
-            <div class="panel-topline"><span class="panel-lifetime"><span data-icon="clock-circle-linear"></span>Closes after 60s idle</span></div>
+            <div class="panel-topline"><span class="panel-lifetime"><span data-icon="chat-round-line-linear"></span>Pick a place to talk</span></div>
             <div class="field name-field"><label for="username">Display name <span>Optional</span></label><input id="username" name="name" type="text" autocomplete="nickname" maxlength="32" placeholder="Your name" /><p class="field-hint">Blank names appear as Host or Guest</p></div>
-            <form id="create-form"><button id="create-btn" class="button button-primary" type="submit" disabled><span class="button-label">Create 4-Char Room</span><span data-icon="arrow-right-linear"></span></button></form>
+            <form id="public-form"><button id="public-btn" class="button button-primary" type="submit" disabled><span class="button-label">Join Public Chat</span><span data-icon="users-group-rounded-linear"></span></button><p class="field-hint">One shared conversation. Everyone is welcome.</p></form>
+            <div class="private-divider"><span>Private rooms</span><span>60s idle limit</span></div>
+            <form id="create-form"><button id="create-btn" class="button button-secondary" type="submit" disabled><span class="button-label">Create 4-Char Room</span><span data-icon="arrow-right-linear"></span></button></form>
             <div class="entry-divider"><span>or join</span></div>
             <form id="join-form">
               <div class="field room-code-field"><label for="room-code-input">Room code</label><div class="code-entry"><input id="room-code-input" name="code" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="4" aria-describedby="code-hint status-text" placeholder="····" /></div><p class="field-hint" id="code-hint">Four characters from your invitation</p></div>
@@ -53,7 +55,7 @@
           <div class="room-identity"><h2 id="room-title" tabindex="-1">Room open</h2><button id="copy-code-btn" class="code-copy" type="button" aria-label="Copy room code"><span id="display-code"></span><span data-icon="copy-linear"></span></button></div>
           <div class="room-meta"><p id="room-role">Your room</p><p><span class="status-square" aria-hidden="true"></span><span id="peer-count">Count unavailable</span></p></div>
           <div class="room-actions"><button id="copy-link-btn" class="button button-secondary" type="button"><span data-copy-label>Copy Link</span><span data-icon="link-minimalistic-linear"></span></button><button id="leave-btn" class="button button-quiet" type="button"><span data-exit-label>Close Room</span><span data-icon="logout-2-linear"></span></button></div>
-          <div class="room-status"><span>Temporary by design</span><span id="idle-countdown">Closes after 60s idle</span></div>
+          <div class="room-status"><span id="room-scope">Temporary by design</span><span id="idle-countdown">Closes after 60s idle</span></div>
         </div>
         <div class="message-area" id="message-area">
           <div class="empty-room" id="empty-room"><span class="empty-mark" aria-hidden="true" data-icon="chat-round-line-linear"></span><h3>Room open</h3><p>Copy the link to invite someone.</p><button class="text-link" id="empty-copy-link" type="button"><span data-copy-label>Copy Link</span><span data-icon="arrow-right-linear"></span></button></div>
@@ -63,14 +65,14 @@
           <button id="new-messages" type="button" class="new-messages" hidden>New messages <span data-icon="alt-arrow-down-linear"></span></button>
           <p id="room-notice" class="room-notice" role="status" aria-live="polite"></p>
           <form id="msg-form" class="message-form"><label for="msg-input">Message</label><div class="composer"><textarea id="msg-input" placeholder="Say something…" rows="1" maxlength="2000" enterkeyhint="send" autocomplete="off"></textarea><button id="send-btn" class="send-button" type="submit" disabled><span data-send-label>Send</span><span data-icon="arrow-right-linear"></span></button></div></form>
-          <div class="composer-caption"><span>Your local history clears when you leave.</span><span class="keyboard-hint"><kbd>Enter</kbd> sends · <kbd>Shift + Enter</kbd> adds a line</span></div>
+          <div class="composer-caption"><span id="history-caption">Your local history clears when you leave.</span><span class="keyboard-hint"><kbd>Enter</kbd> sends · <kbd>Shift + Enter</kbd> adds a line</span></div>
         </div>
       </section>
-      <section class="explanation" id="how-rooms-work" aria-labelledby="how-title"><div><p class="context">A little context</p><h2 id="how-title">How rooms work</h2></div><div class="explanation-copy"><p><strong>Keep the host here.</strong> Open a room and share its code or invite link. The host’s tab keeps the conversation connected.</p><p><strong>The code is the invitation.</strong> Anyone with those four characters can join. Share it with the people you want here.</p><p><strong>Leave with a clean page.</strong> Leaving clears your local history; others keep their own view. Each page closes after 60 seconds of inactivity. Participants can copy what you send.</p><a class="text-link guide-link" href="./how-it-works.html">Read the room guide <span data-icon="arrow-right-up-linear"></span></a></div></section>
+      <section class="explanation" id="how-rooms-work" aria-labelledby="how-title"><div><p class="context">A little context</p><h2 id="how-title">How rooms work</h2></div><div class="explanation-copy"><p><strong>Meet everyone.</strong> Public Chat is one shared conversation, open to anyone. Join without a code and catch up on recent messages.</p><p><strong>Make your own room.</strong> Create a private room and share its four-character code. Keep the host’s tab open; private rooms close after 60 seconds of inactivity.</p><p><strong>Leave with a clean page.</strong> Leaving clears your local view. Others can keep their own view or copy what you send. Public Chat has no permanent archive.</p><a class="text-link guide-link" href="./how-it-works.html">Read the room guide <span data-icon="arrow-right-up-linear"></span></a></div></section>
     </main>
     <footer class="site-footer"><p>4-Char Fast Room Chat</p><div><span>No account required</span><a href="https://github.com/NoseyGames/chat" target="_blank" rel="noopener">Source and credits <span data-icon="arrow-right-up-linear"></span></a></div></footer>
   </div>
-  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title"><div class="help-dialog-header"><span>How rooms work</span><button id="close-help" class="dialog-close" type="button" aria-label="Close help" autofocus><span data-icon="close-linear"></span></button></div><h2 id="help-title">A little room.<br />A few things to know.</h2><div class="help-copy"><h3>Bring someone in</h3><p>Use Copy Link or share the four-character address at the top of the conversation.</p><h3>Keep the conversation here</h3><p>Close a hosted room and everyone disconnects; leave as a guest and only your view clears. The idle limit is 60 seconds.</p><h3>Choose who gets the code</h3><p>A short code is easy to guess. Share it with the people you want in the room. A participant can save what you send.</p></div><button id="help-done" class="button button-primary" type="button"><span>Back to the lobby</span><span data-icon="arrow-right-linear"></span></button></dialog>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title"><div class="help-dialog-header"><span>How rooms work</span><button id="close-help" class="dialog-close" type="button" aria-label="Close help" autofocus><span data-icon="close-linear"></span></button></div><h2 id="help-title">A little room.<br />A few things to know.</h2><div class="help-copy" id="private-help"><h3>Bring someone in</h3><p>Use Copy Link or share the four-character address at the top of the conversation.</p><h3>Keep the conversation here</h3><p>Close a hosted room and everyone disconnects; leave as a guest and only your view clears. The idle limit is 60 seconds.</p><h3>Choose who gets the code</h3><p>A short code is easy to guess. Share it with the people you want in the room. A participant can save what you send.</p></div><div class="help-copy" id="public-help" hidden><h3>Everyone meets here</h3><p>There is one Public Chat. Anyone can join, and everyone here can read its messages.</p><h3>A conversation, not an archive</h3><p>You can see up to 50 recent messages when joining. They stay in connected browsers’ memory, with no permanent archive. Leaving clears your own view.</p><h3>Come and go</h3><p>There is no idle limit. Public Chat reconnects automatically when a connection changes. Other people can keep chatting after you leave.</p></div><button id="help-done" class="button button-primary" type="button"><span>Back to the lobby</span><span data-icon="arrow-right-linear"></span></button></dialog>
   <dialog id="exit-dialog" class="help-dialog exit-dialog" aria-labelledby="exit-title" aria-describedby="exit-description"><h2 id="exit-title">Close this room?</h2><p id="exit-description">Everyone will be disconnected and your local messages will be cleared.</p><div class="exit-actions"><button id="cancel-exit" class="button button-secondary" type="button" autofocus>Cancel</button><button id="confirm-exit" class="button button-primary" type="button">Close Room</button></div></dialog>
   <noscript><div class="no-script">JavaScript is needed to create or join a room. The chat connects directly between browsers.</div></noscript>
   <script type="module" src="/src/main.js"></script>

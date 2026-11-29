@@ -172,3 +172,9 @@ The address preview is labeled Example at rest, mirrors the actual invitation as
 The last editing pass removes the repeated bracket accessory from the entry panel, gives validation and closure feedback distinct labels, and puts practical room rules before protocol details. The guide retains the encryption explanation; the in-room help is shorter and action-oriented. These changes respond to observed ambiguity and repetition in the independent review.
 
 The foreground remains still at rest by design. The extremely slow grid is an atmosphere, and an automated idle-pixel result of false is accepted. We do not add a decorative loop to force that measurement.
+
+## Shared Public Chat
+
+Public Chat is the primary lobby action beneath the shared optional display name. A ruled private-room subsection retains the original create/join paths and explicitly scopes the 60-second limit to those rooms. The conversation shell names Public Chat directly, shows actual online membership, omits a private code, and uses the same transcript/composer and responsive rules. Public help distinguishes its recent in-memory history and lack of an idle limit from private rooms. The four-character invitation preview remains specific to private rooms.
+
+All visitors use one fixed broker address. Relay ownership is an implementation detail; the interface offers Leave chat to everyone, with automatic reconnection for those who remain. Confirmation, copy feedback, drafts and asynchronous submissions retain their session ownership. This is a browser-relayed live chat with bounded recent history, not a durable server-backed archive. The earlier independent visual score is historical and is not a new score for this feature.

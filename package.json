@@ -14,7 +14,8 @@
     "test:fallbacks": "node tests/fallbacks.mjs",
     "test:standalone": "node tests/standalone.mjs",
     "test:compatibility": "node tests/compatibility.mjs",
-    "test:ownership": "node tests/ownership.mjs"
+    "test:ownership": "node tests/ownership.mjs",
+    "test:public": "node tests/public-browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.0",

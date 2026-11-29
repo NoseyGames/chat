@@ -14,8 +14,8 @@ try {
     await page.setViewportSize({ width, height: width < 760 ? 844 : 1000 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}px overflow`);
     if (width === 390) {
-      const action = await page.locator('#create-btn').boundingBox();
-      assert.ok(action.y + action.height <= 844, 'Make room should fit in the first mobile screen');
+      const action = await page.locator('#public-btn').boundingBox();
+      assert.ok(action.y + action.height <= 844, 'Public Chat should fit in the first mobile screen');
     }
   }
   passed('six widths from 320px to 1920px have no overflow; primary action fits at 390px');
