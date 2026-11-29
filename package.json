@@ -1,0 +1,36 @@
+{
+  "name": "four-char-room-chat",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/generate-icons.mjs && vite build",
+    "build:standalone": "node scripts/generate-icons.mjs && vite build --mode standalone",
+    "preview": "node scripts/serve.mjs dist 4400",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tests/browser.mjs",
+    "test:cloud": "node tests/cloud-smoke.mjs",
+    "test:fallbacks": "node tests/fallbacks.mjs",
+    "test:standalone": "node tests/standalone.mjs",
+    "test:compatibility": "node tests/compatibility.mjs",
+    "test:ownership": "node tests/ownership.mjs",
+    "test:design": "node tests/design-interactions.mjs",
+    "test:public": "node tests/public-browser.mjs",
+    "test:cross-origin": "node tests/cross-origin.mjs",
+    "test:cross-origin:cloud": "node tests/cross-origin.mjs --cloud"
+  },
+  "dependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@iconify-json/solar": "^1.2.17",
+    "gsap": "^3.15.1",
+    "peerjs": "^1.5.5"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "peer": "^1.0.2",
+    "playwright": "^1.65.1",
+    "vite": "^8.4.0"
+  }
+}

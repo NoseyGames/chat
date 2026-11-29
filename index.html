@@ -1,381 +1,98 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>4-Char Fast Room Chat</title>
-  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
-  <style>
-    :root {
-      --bg: #121212;
-      --card-bg: #1e1e1e;
-      --input-bg: #2a2a2a;
-      --border: #333;
-      --text: #eee;
-      --text-muted: #aaa;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --success: #059669;
-      --danger: #dc2626;
-    }
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; background: var(--bg); color: var(--text); }
-    .card { background: var(--card-bg); padding: 1.5rem; border-radius: 10px; margin-bottom: 1rem; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
-    input, button { padding: 0.75rem; font-size: 1rem; border-radius: 6px; border: 1px solid var(--border); box-sizing: border-box; }
-    input { background: var(--input-bg); color: #fff; width: 100%; margin-bottom: 0.75rem; outline: none; transition: border-color 0.2s; }
-    input:focus { border-color: var(--primary); }
-    button { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: 600; width: 100%; transition: background 0.2s; }
-    button:hover { background: var(--primary-hover); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    button.success { background: var(--success); }
-    button.success:hover { background: #047857; }
-    button.secondary { background: #374151; width: auto; padding: 0.45rem 0.75rem; font-size: 0.85rem; }
-    button.secondary:hover { background: #4b5563; }
-    button.danger { background: var(--danger); width: auto; padding: 0.45rem 0.75rem; font-size: 0.85rem; }
-    button.danger:hover { background: #b91c1c; }
-    #chat-box { height: 340px; overflow-y: auto; border: 1px solid var(--border); padding: 1rem; margin-bottom: 1rem; border-radius: 6px; background: #161616; display: flex; flex-direction: column; gap: 0.5rem; }
-    .msg { line-height: 1.4; word-break: break-word; }
-    .sys { color: var(--text-muted); font-style: italic; font-size: 0.85rem; text-align: center; margin: 0.25rem 0; }
-    .hidden { display: none !important; }
-    .badge { background: #10b981; color: #052e16; padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
-    .code-box { background: #000; padding: 0.45rem 0.75rem; border-radius: 4px; font-family: monospace; font-size: 1.25rem; letter-spacing: 3px; color: #38bdf8; user-select: all; display: inline-block; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    .actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-    hr { border: 0; border-top: 1px solid var(--border); margin: 1.5rem 0; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#0b0b0b" />
+  <script>try{const t=Number(sessionStorage.getItem('4char-navigation'));sessionStorage.removeItem('4char-navigation');if(t>0&&Date.now()-t<3000&&!matchMedia('(prefers-reduced-motion:reduce)').matches){document.documentElement.classList.add('is-arriving');setTimeout(()=>document.documentElement.classList.remove('is-arriving'),1600)}}catch{}</script>
+  <meta name="description" content="Join one Public Chat for everyone, or create a private room and share four characters. No account required. Your local view clears when you leave." />
+  <meta property="og:title" content="4-Char Fast Room Chat" />
+  <meta property="og:description" content="One chat for everyone. Or four characters for your own room." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <title>4-Char Fast Room Chat · A room you can share</title>
 </head>
 <body>
-
-  <!-- Lobby View -->
-  <div id="lobby" class="card">
-    <h2 style="margin-top: 0;">4-Char Fast Room Chat</h2>
-    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">4-letter/number room codes. Rooms wipe on exit or idle timeout.</p>
-
-    <input type="text" id="username" placeholder="Your display name" autocomplete="nickname" />
-    <button id="create-btn">Create 4-Char Room</button>
-
-    <hr />
-
-    <input type="text" id="room-code-input" maxlength="4" placeholder="4-Char Code (e.g. A7K9)" style="text-transform: uppercase; letter-spacing: 2px;" />
-    <button id="join-btn" class="success">Join Room</button>
-    <p id="status-text" style="color: #f59e0b; font-size: 0.9rem; margin-bottom: 0; min-height: 1.2rem;"></p>
+  <div class="page-curtain" aria-hidden="true"><i data-letter="C"></i><i data-letter="H"></i><i data-letter="A"></i><i data-letter="T"></i></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="scene" id="scene" aria-hidden="true"><div class="scene-poster"></div></div>
+  <div class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">4-char <span>Fast room chat</span></span></a>
+      <nav aria-label="Main navigation"><a class="nav-link" id="how-link" href="#how-rooms-work">How rooms work <span data-icon="arrow-right-up-linear"></span></a></nav>
+    </header>
+    <main id="main" tabindex="-1">
+      <h1 class="sr-only">4-Char Fast Room Chat</h1>
+      <p id="room-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+      <section class="lobby" id="lobby" aria-labelledby="hero-title">
+        <div class="entry-modes" role="tablist" aria-label="Choose a conversation"><button id="mode-public" type="button" role="tab" aria-selected="true" aria-controls="public-options public-shortcuts">Public chat <span aria-hidden="true">↗</span></button><button id="mode-private" type="button" role="tab" aria-selected="false" aria-controls="private-options private-address" tabindex="-1">Private room <span aria-hidden="true">↗</span></button></div>
+        <div class="hero-copy">
+          <p class="context"><span class="status-square" aria-hidden="true"></span> Everyone, or just your people</p>
+          <h2 id="hero-title" class="word-grid" aria-label="Make room"><span class="word-line" aria-hidden="true"><b>M</b><b>A</b><b>K</b><b>E</b></span><span class="word-line" aria-hidden="true"><b>R</b><b>O</b><b>O</b><b>M</b></span></h2>
+          <p class="hero-description">A public chat for everyone.<br /> A private room for your people.</p>
+          <figure class="address-preview">
+            <figcaption><label id="address-label" for="room-code-input">Four characters. A little room.</label><div class="address-utilities"><span id="address-caption">Make yourself at home</span><button id="open-key-btn" type="button" class="text-link" title="Open an SVG room key"><span>Open key</span><span data-icon="upload-minimalistic-linear" aria-hidden="true"></span></button></div></figcaption>
+            <input id="invite-key-file" type="file" accept="image/svg+xml,.svg" hidden />
+            <nav class="address-motif address-actions" id="public-shortcuts" aria-label="Four ways to make room">
+              <button type="button" data-tile id="quick-create" aria-label="C Create room — private" disabled><span class="tile-letter" aria-hidden="true">C</span> <span class="tile-action"><span class="caption-line">Create</span> room</span></button>
+              <a href="./how-it-works.html" class="quick-guide" data-tile aria-label="H How it works — room guide"><span class="tile-letter" aria-hidden="true">H</span> <span class="tile-action"><span class="caption-line">How</span> it works</span></a>
+              <button type="button" data-tile id="quick-public" aria-label="A All welcome — join Public Chat" disabled><span class="tile-letter" aria-hidden="true">A</span> <span class="tile-action"><span class="caption-line">All</span> welcome</span></button>
+              <button type="button" data-tile id="quick-code" aria-label="T Type a code — join a private room" disabled><span class="tile-letter" aria-hidden="true">T</span> <span class="tile-action"><span class="caption-line">Type</span> a code</span></button>
+            </nav>
+            <div class="address-motif address-input" id="private-address" hidden><i data-tile aria-hidden="true"><span class="tile-letter">·</span></i><i data-tile aria-hidden="true"><span class="tile-letter">·</span></i><i data-tile aria-hidden="true"><span class="tile-letter">·</span></i><i data-tile aria-hidden="true"><span class="tile-letter">·</span></i><input id="room-code-input" form="join-form" name="code" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="4" aria-describedby="code-hint status-text" placeholder="····" dir="ltr" /></div>
+            <p id="code-hint" class="field-hint" hidden>Type four characters, or paste an invitation link.</p>
+            <p id="address-note">Drop an invitation here, or choose a key.</p>
+          </figure>
+        </div>
+        <div class="entry-wrap">
+          <div class="entry-panel" id="entry-panel">
+            <div class="panel-topline"><span class="panel-lifetime">A place at the table</span><span class="panel-index" aria-hidden="true">↘</span></div>
+            <h2 class="entry-title">Come on in.</h2>
+            <div class="field name-field"><label for="username">Display name <span>Optional</span></label><input id="username" name="name" type="text" autocomplete="nickname" maxlength="32" placeholder="Your name" /><p class="field-hint">Blank names appear as Host or Guest</p></div>
+            <div id="public-options" role="tabpanel" aria-labelledby="mode-public">
+            <form id="public-form"><button id="public-btn" class="button button-primary" type="submit" disabled><span class="button-label">Join Public Chat</span><span data-icon="users-group-rounded-linear"></span></button><p class="field-hint">One shared conversation. Everyone is welcome.</p></form>
+            <p class="entry-privacy">Messages here are public. Join the same chat from any website hosting 4-char.</p></div>
+            <div id="private-options" role="tabpanel" aria-labelledby="mode-private" hidden>
+            <div class="private-divider"><span>Private rooms</span><span>60s idle limit</span></div>
+            <form id="create-form"><button id="create-btn" class="button button-secondary" type="submit" disabled><span class="button-label">Create 4-Char Room</span><span data-icon="arrow-right-linear"></span></button></form>
+            <div class="entry-divider"><span>or join</span></div>
+            <form id="join-form">
+              <button id="join-btn" class="button button-secondary" type="submit" disabled><span class="button-label">Join Room</span><span data-icon="arrow-right-linear"></span></button>
+            </form>
+            </div>
+            <div class="status-area"><p id="status-text" class="status-text" role="status" aria-live="polite" aria-atomic="true"></p><button id="cancel-connect" type="button" class="text-link" hidden>Cancel connection <span data-icon="close-linear"></span></button></div>
+          </div>
+        </div>
+      </section>
+      <section id="room" class="room" aria-labelledby="room-title" hidden>
+        <div class="room-toolbar">
+          <div class="room-identity"><h2 id="room-title" tabindex="-1">Room open</h2><div id="public-wordmark" class="public-wordmark" aria-hidden="true" hidden><span>C</span><span>H</span><span>A</span><span>T</span></div><button id="copy-code-btn" class="code-copy" type="button" aria-label="Copy room code"><span id="display-code"></span><span data-icon="copy-linear"></span></button></div>
+          <div class="room-meta"><p id="room-role">Your room</p><p><span class="status-square" aria-hidden="true"></span><span id="peer-count">Count unavailable</span></p></div>
+          <div class="room-actions"><button id="copy-link-btn" class="button button-secondary" type="button"><span data-copy-label>Copy Link</span><span data-icon="link-minimalistic-linear"></span></button><button id="save-key-btn" class="button button-secondary" type="button"><span data-key-label>Save key</span><span data-icon="download-minimalistic-linear"></span></button><button id="leave-btn" class="button button-quiet" type="button"><span data-exit-label>Close Room</span><span data-icon="logout-2-linear"></span></button></div>
+          <div class="room-status"><span id="room-scope">Temporary by design</span><span id="idle-countdown">Closes after 60s idle</span></div>
+        </div>
+        <div class="message-area" id="message-area" tabindex="0" role="region" aria-label="Messages">
+          <div class="empty-room" id="empty-room"><span class="empty-mark" aria-hidden="true" data-icon="chat-round-line-linear"></span><h3>Room open</h3><p>Copy the link to invite someone.</p><button class="text-link" id="empty-copy-link" type="button"><span data-copy-label>Copy Link</span><span data-icon="arrow-right-linear"></span></button></div>
+          <div id="chat-box" class="chat-box" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
+        </div>
+        <div class="composer-wrap">
+          <button id="new-messages" type="button" class="new-messages" hidden>New messages <span data-icon="alt-arrow-down-linear"></span></button>
+          <p id="room-notice" class="room-notice" role="status" aria-live="polite"></p>
+          <form id="msg-form" class="message-form"><label for="msg-input">Message</label><div class="composer"><textarea id="msg-input" placeholder="Say something…" rows="1" maxlength="2000" enterkeyhint="send" autocomplete="off"></textarea><button id="send-btn" class="send-button" type="submit" disabled><span data-send-label>Send</span><span data-icon="arrow-right-linear"></span></button></div></form>
+          <div class="composer-caption"><span id="history-caption">Your local history clears when you leave.</span><span class="keyboard-hint"><kbd>Enter</kbd> sends · <kbd>Shift + Enter</kbd> adds a line</span></div>
+        </div>
+      </section>
+      <section class="explanation" id="how-rooms-work" aria-labelledby="how-title"><div><p class="context">Good company. Simple ground rules.</p><h2 id="how-title">A little space.<br />On your terms.</h2><p class="explanation-aside">No account. No conversation to curate.<br />Just show up, and talk.</p></div><div class="explanation-copy"><p><strong>Leave the door open.</strong> Public Chat is one conversation for everyone. No code, no idle limit. Up to 50 recent messages help you catch up.</p><p><strong>Pass a little address.</strong> A private room gives you four characters to share with your people. Keep the host’s tab open. The room closes after 60 seconds without a new message.</p><p><strong>Know what stays.</strong> Leaving clears your view. Others can keep theirs or save what you send. Public history disappears when the last person leaves.</p><a class="text-link guide-link" href="./how-it-works.html">Read the room guide <span data-icon="arrow-right-linear"></span></a></div></section>
+    </main>
+    <footer class="site-footer"><p>4-Char Fast Room Chat</p><div><span>No account required</span><a href="https://github.com/NoseyGames/chat" target="_blank" rel="noopener">Source and credits <span data-icon="arrow-right-up-linear"></span></a></div></footer>
   </div>
-
-  <!-- Chat Room View -->
-  <div id="room" class="card hidden">
-    <div class="toolbar">
-      <span class="badge">AES-256-GCM P2P</span>
-      <span id="peer-count" style="font-size: 0.85rem; color: var(--text-muted);">1 in room</span>
-      <div class="actions">
-        <button type="button" id="copy-link-btn" class="secondary">Copy Link</button>
-        <button type="button" id="leave-btn" class="danger">Close Room</button>
-      </div>
-    </div>
-
-    <div style="margin-bottom: 1rem;">
-      <span style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem;">Room Code:</span>
-      <div id="display-code" class="code-box"></div>
-    </div>
-
-    <div id="chat-box"></div>
-
-    <form id="msg-form" style="display: flex; gap: 0.5rem;">
-      <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off" style="margin: 0;" />
-      <button type="submit" style="width: auto; padding: 0 1.25rem;">Send</button>
-    </form>
-  </div>
-
-  <script>
-    const PEER_PREFIX = 'gh-4c-room-';
-    const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // avoids ambiguous 0/O/1/I
-    const IDLE_CLOSE_MS = 60000; // auto-close after 60s of inactivity
-
-    let peer = null;
-    let cryptoKey = null;
-    let myName = '';
-    let isHost = false;
-    let currentCode = '';
-    let idleTimer = null;
-    const connections = new Map();
-
-    function random4CharCode() {
-      const arr = new Uint8Array(4);
-      window.crypto.getRandomValues(arr);
-      return Array.from(arr, b => ALPHABET[b % ALPHABET.length]).join('');
-    }
-
-    function normalizeCode(raw) {
-      const cleaned = (raw || '').trim().toUpperCase();
-      return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/.test(cleaned) ? cleaned : null;
-    }
-
-    async function deriveRoomKey(code) {
-      const enc = new TextEncoder();
-      const keyMaterial = await window.crypto.subtle.importKey(
-        'raw', enc.encode(code), { name: 'PBKDF2' }, false, ['deriveKey']
-      );
-      return window.crypto.subtle.deriveKey(
-        {
-          name: 'PBKDF2',
-          salt: enc.encode('fast-4char-room-salt'),
-          iterations: 50000,
-          hash: 'SHA-256'
-        },
-        keyMaterial,
-        { name: 'AES-GCM', length: 256 },
-        false,
-        ['encrypt', 'decrypt']
-      );
-    }
-
-    async function encryptPayload(obj) {
-      const enc = new TextEncoder();
-      const iv = window.crypto.getRandomValues(new Uint8Array(12));
-      const ciphertext = await window.crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv },
-        cryptoKey,
-        enc.encode(JSON.stringify(obj))
-      );
-      return { iv: Array.from(iv), ciphertext: Array.from(new Uint8Array(ciphertext)) };
-    }
-
-    async function decryptPayload(data) {
-      if (!cryptoKey || !data || !data.iv || !data.ciphertext) return null;
-      try {
-        const decrypted = await window.crypto.subtle.decrypt(
-          { name: 'AES-GCM', iv: new Uint8Array(data.iv) },
-          cryptoKey,
-          new Uint8Array(data.ciphertext)
-        );
-        return JSON.parse(new TextDecoder().decode(decrypted));
-      } catch {
-        return null;
-      }
-    }
-
-    function resetIdleTimer() {
-      clearTimeout(idleTimer);
-      if (!currentCode) return;
-      idleTimer = setTimeout(() => {
-        closeRoom('Room auto-deleted after 60s of inactivity.');
-      }, IDLE_CLOSE_MS);
-    }
-
-    function updatePeerCount() {
-      const activeGuests = Array.from(connections.values()).filter(c => c.open).length;
-      const total = activeGuests + 1;
-      document.getElementById('peer-count').textContent = `${total} in room`;
-    }
-
-    function addLog(text, isSystem = false) {
-      const box = document.getElementById('chat-box');
-      const div = document.createElement('div');
-      div.className = isSystem ? 'msg sys' : 'msg';
-      div.textContent = text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function setStatus(msg) {
-      document.getElementById('status-text').textContent = msg;
-    }
-
-    function setLobbyBusy(busy) {
-      document.getElementById('create-btn').disabled = busy;
-      document.getElementById('join-btn').disabled = busy;
-    }
-
-    function getShareUrl(code) {
-      return `${window.location.origin}${window.location.pathname}#room=${code}`;
-    }
-
-    function switchToChat(code) {
-      currentCode = code;
-      setLobbyBusy(false);
-      document.getElementById('lobby').classList.add('hidden');
-      document.getElementById('room').classList.remove('hidden');
-      document.getElementById('chat-box').innerHTML = '';
-
-      window.history.replaceState(null, '', `#room=${code}`);
-      document.getElementById('display-code').textContent = code;
-      updatePeerCount();
-      resetIdleTimer();
-      addLog(`Room ${code} active. Closes on exit or 60s idle.`, true);
-    }
-
-    function destroyState() {
-      clearTimeout(idleTimer);
-      idleTimer = null;
-      connections.forEach((conn) => {
-        try { conn.close(); } catch {}
-      });
-      connections.clear();
-      if (peer) {
-        try { peer.destroy(); } catch {}
-        peer = null;
-      }
-      cryptoKey = null;
-      isHost = false;
-      currentCode = '';
-    }
-
-    function closeRoom(reason = 'Room deleted.') {
-      destroyState();
-      setLobbyBusy(false);
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      document.getElementById('room').classList.add('hidden');
-      document.getElementById('lobby').classList.remove('hidden');
-      setStatus(reason);
-    }
-
-    function setupConnection(conn) {
-      const onOpen = () => {
-        connections.set(conn.peer, conn);
-        updatePeerCount();
-        resetIdleTimer();
-        if (isHost) {
-          broadcastEncrypted({ type: 'sys', text: 'Someone joined.' }, conn.peer);
-          addLog('Someone joined.', true);
-        }
-      };
-
-      if (conn.open) {
-        onOpen();
-      } else {
-        conn.on('open', onOpen);
-      }
-
-      conn.on('data', async (encryptedPacket) => {
-        resetIdleTimer();
-        if (isHost) {
-          connections.forEach((otherConn, peerId) => {
-            if (peerId !== conn.peer && otherConn.open) {
-              otherConn.send(encryptedPacket);
-            }
-          });
-        }
-
-        const msg = await decryptPayload(encryptedPacket);
-        if (!msg) return;
-
-        if (msg.type === 'sys') {
-          addLog(msg.text, true);
-        } else {
-          addLog(`${msg.sender}: ${msg.text}`);
-        }
-      });
-
-      conn.on('close', () => {
-        connections.delete(conn.peer);
-        updatePeerCount();
-        if (isHost) {
-          broadcastEncrypted({ type: 'sys', text: 'Someone left.' });
-          addLog('Someone left.', true);
-        } else {
-          closeRoom('Room closed.');
-        }
-      });
-    }
-
-    async function broadcastEncrypted(payloadObj, excludePeerId = null) {
-      if (!cryptoKey) return;
-      const encrypted = await encryptPayload(payloadObj);
-      connections.forEach((conn, peerId) => {
-        if (peerId !== excludePeerId && conn.open) {
-          conn.send(encrypted);
-        }
-      });
-    }
-
-    function loadCodeFromHash() {
-      const match = (window.location.hash || '').match(/room=([A-Za-z0-9]{4})/i);
-      if (!match) return;
-      const code = normalizeCode(match[1]);
-      if (code) {
-        document.getElementById('room-code-input').value = code;
-        setStatus(`Room ${code} ready—enter name and join.`);
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', loadCodeFromHash);
-    window.addEventListener('hashchange', loadCodeFromHash);
-    window.addEventListener('pagehide', () => destroyState());
-    window.addEventListener('beforeunload', () => destroyState());
-
-    document.getElementById('copy-link-btn').onclick = async () => {
-      if (!currentCode) return;
-      const url = getShareUrl(currentCode);
-      try {
-        await navigator.clipboard.writeText(url);
-        addLog('Link copied.', true);
-      } catch {
-        addLog(url, true);
-      }
-    };
-
-    document.getElementById('leave-btn').onclick = () => closeRoom('Room closed.');
-
-    document.getElementById('create-btn').onclick = async () => {
-      destroyState();
-      setLobbyBusy(true);
-      myName = document.getElementById('username').value.trim() || 'Host';
-      const code = random4CharCode();
-
-      setStatus('Opening 4-char room...');
-      isHost = true;
-      cryptoKey = await deriveRoomKey(code);
-
-      peer = new Peer(PEER_PREFIX + code);
-      peer.on('open', () => switchToChat(code));
-      peer.on('connection', (conn) => setupConnection(conn));
-      peer.on('error', (err) => {
-        setLobbyBusy(false);
-        setStatus(err.type === 'unavailable-id' ? 'Code in use, click Create again.' : err.message);
-      });
-    };
-
-    document.getElementById('join-btn').onclick = async () => {
-      const code = normalizeCode(document.getElementById('room-code-input').value);
-      if (!code) {
-        return setStatus('Enter a 4-character code (e.g. A7K9).');
-      }
-
-      destroyState();
-      setLobbyBusy(true);
-      myName = document.getElementById('username').value.trim() || 'Guest';
-      setStatus(`Joining ${code}...`);
-      isHost = false;
-      cryptoKey = await deriveRoomKey(code);
-
-      peer = new Peer();
-      peer.on('open', () => {
-        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-        conn.on('open', () => {
-          setupConnection(conn);
-          switchToChat(code);
-        });
-        conn.on('error', () => {
-          setLobbyBusy(false);
-          setStatus('Room not found.');
-        });
-      });
-      peer.on('error', () => {
-        setLobbyBusy(false);
-        setStatus('Room closed or unreachable.');
-      });
-    };
-
-    document.getElementById('msg-form').onsubmit = async (e) => {
-      e.preventDefault();
-      if (!cryptoKey) return;
-      const input = document.getElementById('msg-input');
-      const text = input.value.trim();
-      if (!text) return;
-
-      resetIdleTimer();
-      await broadcastEncrypted({ type: 'chat', sender: myName, text });
-      addLog(`You: ${text}`);
-      input.value = '';
-    };
-  </script>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title"><div class="help-dialog-header"><span>How rooms work</span><button id="close-help" class="dialog-close" type="button" aria-label="Close help" autofocus><span data-icon="close-linear"></span></button></div><h2 id="help-title">A little room.<br />A few things to know.</h2><div class="help-copy" id="private-help"><h3>Bring someone in</h3><p>Use Copy Link or share the four-character address at the top of the conversation.</p><h3>Keep the conversation here</h3><p>Close a hosted room and everyone disconnects; leave as a guest and only your view clears. The idle limit is 60 seconds.</p><h3>Choose who gets the code</h3><p>A short code is easy to guess. Share it with the people you want in the room. A participant can save what you send.</p></div><div class="help-copy" id="public-help" hidden><h3>Everyone meets here</h3><p>There is one Public Chat. Anyone can join, and everyone here can read its messages.</p><h3>A conversation, not an archive</h3><p>You can see up to 50 recent messages when joining. They stay in connected browsers’ memory, with no permanent archive. Leaving clears your own view.</p><h3>Come and go</h3><p>There is no idle limit. Public Chat reconnects automatically when a connection changes. Other people can keep chatting after you leave.</p></div><button id="help-done" class="button button-primary" type="button"><span>Back to the lobby</span><span data-icon="arrow-right-linear"></span></button></dialog>
+  <dialog id="exit-dialog" class="help-dialog exit-dialog" aria-labelledby="exit-title" aria-describedby="exit-description"><h2 id="exit-title">Close this room?</h2><p id="exit-description">Everyone will be disconnected and your local messages will be cleared.</p><div class="exit-actions"><button id="cancel-exit" class="button button-secondary" type="button" autofocus>Cancel</button><button id="confirm-exit" class="button button-primary" type="button">Close Room</button></div></dialog>
+  <noscript><div class="no-script">JavaScript is needed to create or join a room. The chat connects directly between browsers.</div></noscript>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

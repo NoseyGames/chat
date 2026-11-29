@@ -1,0 +1,12 @@
+import './fonts.css';
+import './style.css';
+import './editorial.css';
+import './key-surfaces.css';
+import { renderIcons } from './icons.js';
+import { initMotion } from './room-motion.js';
+import { initTransitions } from './transitions.js';
+renderIcons();
+initTransitions();
+let motion = initMotion();
+window.addEventListener('pagehide', () => motion.destroy());
+window.addEventListener('pageshow', event => { if (event.persisted) motion = initMotion(); });
