@@ -1,3 +1,4 @@
+// Private-room settings. Public Chat uses its fixed public-peer-config.js.
 // Leave these unset to use the same PeerJS Cloud service as the original app.
 // A deployment may point at its own PeerServer without changing the room protocol.
 export function peerOptions() {

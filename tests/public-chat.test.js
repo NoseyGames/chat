@@ -2,6 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PublicChat, PUBLIC_CHAT_ID, PUBLIC_HISTORY_LIMIT } from '../src/public-chat.js';
+import { PUBLIC_BROKER, publicPeerOptions } from '../src/public-peer-config.js';
+
+test('public broker settings are shared, explicit and independent of private deployment configuration', () => {
+  const original = process.env.VITE_PEER_HOST;
+  try {
+    process.env.VITE_PEER_HOST = 'different-private-broker.invalid';
+    const options = publicPeerOptions();
+    assert.deepEqual(options, { host: '0.peerjs.com', port: 443, path: '/', secure: true, key: 'peerjs' });
+    assert.ok(Object.isFrozen(PUBLIC_BROKER));
+    options.host = 'mutated.invalid';
+    assert.equal(publicPeerOptions().host, '0.peerjs.com');
+    assert.notEqual(publicPeerOptions(), publicPeerOptions());
+  } finally {
+    if (original === undefined) delete process.env.VITE_PEER_HOST;
+    else process.env.VITE_PEER_HOST = original;
+  }
+});
 
 const until = async predicate => {
   const end = Date.now() + 2000;

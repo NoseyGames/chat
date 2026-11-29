@@ -15,7 +15,9 @@
     "test:standalone": "node tests/standalone.mjs",
     "test:compatibility": "node tests/compatibility.mjs",
     "test:ownership": "node tests/ownership.mjs",
-    "test:public": "node tests/public-browser.mjs"
+    "test:public": "node tests/public-browser.mjs",
+    "test:cross-origin": "node tests/cross-origin.mjs",
+    "test:cross-origin:cloud": "node tests/cross-origin.mjs --cloud"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.0",

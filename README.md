@@ -73,13 +73,13 @@ The app stores message history only in page memory. Participants can copy messag
 
 ![Public Chat conversation](docs/preview-public-desktop.png)
 
-Join Public Chat uses the single fixed PeerJS address `noseygames-chat-public-v1`. The shared link is `#public`; it opens the same destination rather than generating a room code. Everyone using the default signaling service joins that destination. A custom PeerServer must be the same for all visitors who should share a chat.
+Join Public Chat uses the single fixed PeerJS address `noseygames-chat-public-v1` on the shared broker `wss://0.peerjs.com:443/` with the `peerjs` key. The shared link is `#public`. Every hosted copy uses that same broker and destination, regardless of its website domain, port, path, `SITE_URL`, or private-room `VITE_PEER_*` settings. Public connection settings are explicit in `src/public-peer-config.js` and never derive from the page origin. Share links retain the current website's address while joining the same public conversation.
 
 The first visitor relays messages. If that browser leaves or loses its broker connection, the remaining visitors reconnect and exactly one claims the same address. The former relay destroys its data channels before rejoining, avoiding separate old/new conversations. Reconnecting preserves the visitor’s draft and local transcript. The next relay retains its recent in-memory history; a new visitor receives up to 50 messages. Public Chat has no 60-second idle timer. Leaving clears the local view, and history disappears when all browsers leave. This is a browser-relayed live conversation, with no always-on server or permanent archive.
 
 Public messages use a separate, explicitly public protocol; the private-room AES-GCM format is unchanged. A public submission waits for the relay’s echo before an unchanged draft clears. A rate rejection preserves the draft, duplicate pending submits are ignored, and interrupted/unconfirmed sends are never automatically replayed. The relay validates message fields and bounds recent history; the UI renders public names and text literally. Echo confirms relay acceptance, not delivery to every participant. These controls are not an account or moderation system.
 
-PeerJS Cloud is the default signaling service. Connections depend on the browsers and their networks; WebRTC may be blocked by some networks. An optional private PeerServer can be configured at build time with `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH`, and `VITE_PEER_SECURE`. Use secure signaling for an HTTPS production deployment.
+PeerJS Cloud is the shared public signaling service. Connections depend on the browsers and their networks; WebRTC may be blocked by some networks. Private rooms can use their own PeerServer through `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH`, and `VITE_PEER_SECURE`. These variables do not change Public Chat. Use secure signaling for private rooms on an HTTPS deployment. Hosted copies need the updated build, and already-open tabs need a reload to pick up changed code.
 
 ## Validation
 
@@ -92,6 +92,8 @@ npm run test:standalone
 npm run test:compatibility
 npm run test:ownership
 npm run test:public
+npm run test:cross-origin
+npm run test:cross-origin:cloud
 ```
 
 `npm test` checks code validation, AES-GCM packet compatibility and tamper rejection, membership, message relaying, stale-session cancellation, failure recovery, and idle cleanup.
@@ -102,7 +104,7 @@ npm run test:public
 
 `npm run test:fallbacks` checks widths from 320 to 1920 pixels, primary-action placement, guide/back navigation, live changes to reduced motion, WebGL failure and context loss, the no-JavaScript view, and styled deep 404 routes.
 
-`npm run test:standalone` verifies the self-contained build and the existing SVG loader. Until the branch is merged, the test substitutes the SVG’s CDN response with the local generated HTML. Browser cryptography and PeerJS Cloud still run normally, and the SVG opens and closes a real room.
+`npm run test:standalone` verifies the self-contained build and the existing SVG loader. Until the branch is merged, the test substitutes the SVG’s CDN response with the local generated HTML. Its public stage uses a unique test destination to isolate active public visitors. Browser cryptography, PeerJS Cloud and WebRTC still run normally.
 
 `npm run test:compatibility` reads the original client from Git commit `47211f8` and pairs it with the updated app in both host/guest directions through PeerJS Cloud. It needs that commit in local Git history. The old client’s PeerJS CDN download is supplied from the same installed 1.5.5 package; its application logic runs unchanged. Membership updates use a compatible system packet, so old clients receive readable text.
 
@@ -111,6 +113,8 @@ npm run test:public
 Browser reports and screenshots go into ignored `test-results/`. The independent visual reviews and measurements are under ignored `.jury/`; the Arena record is under ignored `.arena/` in the working checkout. GitHub Actions runs unit tests and the production build.
 
 `npm run test:public` uses an isolated local PeerServer with real WebRTC: simultaneous joining, single-relay convergence, membership, recent history, literal text, share links, public help/accessibility, relay departure, draft preservation, private-room separation and a real 65-second idle wait. `node tests/public-browser.mjs --quick` repeats the interaction checks without repeating that wall-clock wait. Public protocol unit tests also exercise broker identity loss, bounded history, relay acknowledgments/rate rejection, cancellation and connection deadlines.
+
+`npm run test:cross-origin` builds two copies with different private-broker and canonical-site settings, serves them on `north.localhost` and `south.localhost` at different ports/paths, and verifies shared history, messages in both directions, share links, reload, and relay replacement across those origins. CI runs this against an isolated local broker. `npm run test:cross-origin:cloud` performs the same checks with the actual pinned PeerJS Cloud service. Both use a unique, shared test room ID; only the local variant aliases the public broker module to the test server. Production has neither override. These are separate browser contexts on the same PC, not independent physical devices or public deployments.
 
 ## Design and asset credits
 

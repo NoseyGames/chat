@@ -10,7 +10,7 @@ The implementation was built and exercised in Chromium on the development PC. Br
 | --- | --- |
 | Production build | `npm run build` passed |
 | Self-contained build | `npm run build:standalone` passed; scripts, styles, icons and fonts are embedded |
-| Core tests | `npm test`: 16 passed, covering nine private-room cases and seven public-chat cases |
+| Core tests | `npm test`: 17 passed, covering nine private-room cases and eight public-chat/configuration cases |
 | Three-browser chat | `npm run test:browser`: 13 checks passed, including host + two guests, actual group counts and relaying, literal HTML text, clipboard denial, guest exit, host closure, and the real 60-second deadline |
 | Automatic exit and dialogs | Host closure while a guest Leave dialog is open dismisses it; idle expiry with a dialog opened at 59 seconds closes the modal before the lobby returns |
 | Live cloud checks | `npm run test:cloud` passed bidirectional messages, counts, help without disconnecting, closure, short laptop layout, and available phone heights of 500/400px |
@@ -44,9 +44,17 @@ The shared chat uses one fixed PeerJS address and the `#public` link. Its public
 
 The public unit tests exercise simultaneous joining, membership and relaying, relay departure, broker-identity loss, bounded/deduplicated history, rate rejection and relay echoes, stale startup, and finite connection deadlines. The full `test:public` browser run passed ten checks with real WebRTC and a local PeerServer, including an actual 65-second wait. Four public states passed axe without violations. The private thirteen-check browser suite also passed again, including its real 60-second expiry.
 
-The standalone/SVG test additionally joined Public Chat through the default public PeerJS service in two owned contexts, copied a `#public` link, exchanged a message, and continued after the first relay left. Only the unpublished CDN document body is substituted; signaling and data connections are real. The two public test contexts were the only observed participants. Public history is ephemeral and disappears when all browsers leave; this is not an always-on server or permanent archive.
+The standalone/SVG test additionally joined Public Chat through the default public PeerJS service in two owned contexts, copied a `#public` link, exchanged a message, and continued after the first relay left. The unpublished CDN document body is substituted. Its public stage now uses a unique test destination to isolate active public visitors; signaling and data connections remain real. Public history is ephemeral and disappears when all browsers leave; this is not an always-on server or permanent archive.
 
 The original independent scorecard and its LCP/weight numbers describe the earlier private-room redesign. They have not been reused as a fresh score or performance certification for this addition. The updated build, public/private browser checks, responsive/fallback checks, and static audit were exercised separately.
+
+## Cross-domain synchronization
+
+Public Chat now has its own explicit shared broker settings: `0.peerjs.com`, port 443, secure signaling, root path, `peerjs` key, and the existing fixed public room ID. It no longer inherits private-room server settings. Website origins and `SITE_URL` do not select the public conversation.
+
+Two separately built copies were served on different hostnames (`north.localhost` and `south.localhost`), ports, paths and queries, with deliberately different private broker/canonical settings. Both the isolated-broker run and actual PeerJS Cloud run passed six checks: shared history on joining, bidirectional messages, identical public broker/relay ownership, site-local share links to the same chat, history after reload without duplicates, and continued synchronization after relay replacement across origins. No browser errors were recorded. Public quick regression checks also passed after the broker separation.
+
+The cloud run uses the production broker configuration and actual WebRTC, replacing only the destination with a unique test ID. The local run additionally aliases the public broker module to an isolated PeerServer. Reports are in ignored `test-results/cross-origin/report.json` and `test-results/cross-origin-cloud/report.json`. The browser domains are local test origins on this PC, so this establishes cross-origin behavior rather than a test of independently hosted public domains or unrelated physical networks. CI includes the isolated cross-origin regression; cloud checks remain an explicit command.
 
 ## Practical limits
 

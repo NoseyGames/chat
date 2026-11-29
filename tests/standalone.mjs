@@ -4,6 +4,7 @@ import { serve } from '../scripts/serve.mjs';
 import { launch } from './launch.mjs';
 
 const html = fs.readFileSync('standalone.html', 'utf8');
+let servedHtml = html;
 assert.equal(/<script\b[^>]+src=/.test(html), false);
 assert.equal(/<link\b[^>]+rel="stylesheet"/.test(html), false);
 const server = await serve('.', 0);
@@ -25,7 +26,7 @@ try {
   // Only substitute the not-yet-published CDN document. The SVG wrapper,
   // HTML document, browser crypto, and public signaling service run normally.
   await page.route('https://cdn.jsdelivr.net/gh/NoseyGames/chat@main/standalone.html?*', route => route.fulfill({
-    status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: html,
+    status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: servedHtml,
   }));
   await page.goto(`${base}index.svg`);
   // SVG uses an explicitly prefixed XHTML iframe. Select its browser frame
@@ -43,7 +44,7 @@ try {
   assert.equal(invite, `${base}index.svg#room=${code}`);
   const guestContext = await browser.newContext({ reducedMotion: 'reduce' });
   await guestContext.route('https://cdn.jsdelivr.net/gh/NoseyGames/chat@main/standalone.html?*', route => route.fulfill({
-    status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: html,
+    status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: servedHtml,
   }));
   const guestPage = await guestContext.newPage();
   await guestPage.goto(invite);
@@ -61,15 +62,19 @@ try {
   await guest.locator('#lobby').waitFor({ state: 'visible' });
   assert.deepEqual(errors, []);
   console.log('PASS SVG invite links, code-prefill, real messaging, and brand navigation preserve the wrapper');
-  await page.goto(`${base}index.svg#public`);
+  // Keep live cloud verification separate from people using the actual public chat.
+  servedHtml = html.replaceAll('noseygames-chat-public-v1', `noseygames-chat-svg-test-${crypto.randomUUID()}`);
+  assert.notEqual(servedHtml, html);
+  const publicSvgUrl = `${base}index.svg?public-test=${crypto.randomUUID()}#public`;
+  await page.goto(publicSvgUrl);
   const publicHost = page.frames().find(candidate => candidate.parentFrame());
   await publicHost.locator('#public-btn').waitFor({state:'visible'});
   await publicHost.locator('#public-btn').click();
   await publicHost.locator('#room').waitFor({state:'visible',timeout:25000});
-  assert.equal(await publicHost.locator('#peer-count').textContent(),'1 online','Only test contexts should occupy the unpublished public destination');
+  assert.equal(await publicHost.locator('#peer-count').textContent(),'1 online','The isolated public test destination should start with one participant');
   await publicHost.locator('#copy-link-btn').click();
   const publicInvite=await publicHost.evaluate(()=>navigator.clipboard.readText());
-  assert.equal(publicInvite,`${base}index.svg#public`);
+  assert.equal(publicInvite,publicSvgUrl);
   await guestPage.goto(publicInvite);
   const publicGuest=guestPage.frames().find(candidate=>candidate.parentFrame());
   await publicGuest.locator('#public-btn').waitFor({state:'visible'});
@@ -86,7 +91,7 @@ try {
   await publicGuest.getByText('The public chat stays open',{exact:true}).waitFor();
   console.log('PASS shared Public Chat, SVG #public links, live cloud messages, and relay departure');
   fs.mkdirSync('test-results', { recursive: true });
-  fs.writeFileSync('test-results/standalone.json', JSON.stringify({ passed: true, embeddedScripts: true, embeddedStyles: true, embeddedFonts: true, svgRoomExercised: true, svgInviteAndMessages: true, publicCloudExercised: true, publicRelayDeparture: true, substituted: 'CDN response body replaced with the local generated document; branch is not published on main', signaling: 'PeerJS Cloud default', errors, date: new Date().toISOString() }, null, 2));
+  fs.writeFileSync('test-results/standalone.json', JSON.stringify({ passed: true, embeddedScripts: true, embeddedStyles: true, embeddedFonts: true, svgRoomExercised: true, svgInviteAndMessages: true, publicCloudExercised: true, publicRelayDeparture: true, substituted: 'CDN response body replaced with the local generated document, using an isolated public test ID; branch is not published on main', signaling: 'PeerJS Cloud default', errors, date: new Date().toISOString() }, null, 2));
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));

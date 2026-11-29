@@ -16,8 +16,8 @@ export class PublicChat {
     retryDelay = () => 150 + Math.random() * 350, now = Date.now } = {}) {
     this.onChange = onChange;
     this.peerFactory = peerFactory ?? (async id => {
-      const [{ Peer }, { peerOptions }] = await Promise.all([import('peerjs'), import('./peer-config.js')]);
-      return new Peer(id, peerOptions());
+      const [{ Peer }, { publicPeerOptions }] = await Promise.all([import('peerjs'), import('./public-peer-config.js')]);
+      return new Peer(id, publicPeerOptions());
     });
     this.connectionTimeout = connectionTimeout;
     this.attemptTimeout = attemptTimeout;

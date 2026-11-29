@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { PeerServer } from 'peer';
 import { serve } from '../scripts/serve.mjs';
@@ -12,7 +13,9 @@ const signal = await new Promise(resolve => PeerServer({ host: '127.0.0.1', port
 process.env.VITE_PEER_HOST = '127.0.0.1';
 process.env.VITE_PEER_PORT = String(signal.address().port);
 process.env.VITE_PEER_SECURE = 'false';
-await build({ build: { outDir: 'test-results/public-build', emptyOutDir: true }, logLevel: 'error' });
+process.env.VITE_TEST_PUBLIC_PORT = String(signal.address().port);
+await build({ resolve: { alias: [{ find: /^\.\/public-peer-config\.js$/, replacement: fileURLToPath(new URL('./fixtures/public-peer-config.js', import.meta.url)) }] },
+  build: { outDir: 'test-results/public-build', emptyOutDir: true }, logLevel: 'error' });
 const server = await serve('test-results/public-build', 0);
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
