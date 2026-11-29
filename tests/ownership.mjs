@@ -27,7 +27,7 @@ try {
   const page = await context.newPage();
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://127.0.0.1:4400/?probe=1');
-  const open = async () => { await page.locator('#create-btn').click(); await page.locator('#room').waitFor({ state: 'visible', timeout: 20_000 }); return page.locator('#display-code').textContent(); };
+  const open = async () => { await page.locator('#mode-private').click(); await page.locator('#create-btn').click(); await page.locator('#room').waitFor({ state: 'visible', timeout: 20_000 }); return page.locator('#display-code').textContent(); };
   const leave = async () => { await page.locator('#leave-btn').click(); await page.locator('#confirm-exit').click(); await page.locator('#lobby').waitFor({ state: 'visible' }); };
   const holdSend = async text => {
     await page.evaluate(() => { window.testEncryption.hold = true; });

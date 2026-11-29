@@ -68,6 +68,7 @@ try {
   const cryptoErrors = [];
   noCrypto.on('pageerror', error => cryptoErrors.push(error.message));
   await noCrypto.goto(base);
+  await noCrypto.locator('#mode-private').click();
   await noCrypto.locator('#create-btn').click();
   assert.match(await noCrypto.locator('#status-text').textContent(), /HTTPS or localhost/);
   assert.equal(await noCrypto.locator('#create-btn').isEnabled(), true);

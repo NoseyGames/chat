@@ -16,6 +16,7 @@ try {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`${base}standalone.html`);
+  await page.locator('#mode-private').click();
   await page.locator('#create-btn').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#create-btn').isEnabled(), true);
   await page.getByRole('link', { name: 'How rooms work' }).click();
@@ -33,6 +34,7 @@ try {
   // directly; Playwright's frameLocator tag check rejects that namespace prefix.
   const frame = page.frames().find(candidate => candidate.parentFrame());
   assert.ok(frame, 'The SVG document should create its XHTML iframe');
+  await frame.locator('#mode-private').click();
   await frame.locator('#create-btn').waitFor({ state: 'visible', timeout: 15_000 });
   await frame.locator('#username').fill('SVG check');
   await frame.locator('#create-btn').click();

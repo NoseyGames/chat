@@ -45,7 +45,9 @@ export class PublicChat {
     this.session = session;
     this.emit('connecting');
     this.deadline(session);
-    await this.attempt(session, 'join');
+    // Claiming an empty address opens immediately; an occupied address falls
+    // through to joining its relay. Avoid a missing-peer timeout for visitor one.
+    await this.attempt(session, 'claim');
   }
 
   deadline(session) {

@@ -35,6 +35,7 @@ try {
   const guest = await pageFor({ width: 390, height: 844 }, 'reduce');
   const third = await pageFor({ width: 1024, height: 900 });
   await host.goto(base);
+  await host.locator('#mode-private').click();
   await host.locator('#room-code-input').fill('A0I1');
   await host.locator('#join-btn').click();
   assert.equal(await host.locator('#room-code-input').getAttribute('aria-invalid'), 'true');
@@ -57,6 +58,7 @@ try {
   await guest.locator('#join-btn').click();
   await guest.locator('#room').waitFor({ state: 'visible', timeout: 20_000 });
   await third.goto(base);
+  await third.locator('#mode-private').click();
   await third.locator('#room-code-input').fill(code.toLowerCase());
   await third.locator('#username').fill('Jules <b>');
   await third.locator('#join-btn').click();

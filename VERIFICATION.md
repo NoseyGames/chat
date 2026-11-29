@@ -56,9 +56,31 @@ Two separately built copies were served on different hostnames (`north.localhost
 
 The cloud run uses the production broker configuration and actual WebRTC, replacing only the destination with a unique test ID. The local run additionally aliases the public broker module to an isolated PeerServer. Reports are in ignored `test-results/cross-origin/report.json` and `test-results/cross-origin-cloud/report.json`. The browser domains are local test origins on this PC, so this establishes cross-origin behavior rather than a test of independently hosted public domains or unrelated physical networks. CI includes the isolated cross-origin regression; cloud checks remain an explicit command.
 
+## Editorial refinement and independent review loop
+
+The four large CHAT keys are native controls for creating a private room, reading the guide, entering Public Chat, and focusing the invitation field. Public/private tabs use arrow keys and roving focus. Invitations bring the private Join action into the phone's first viewport. Four-cell room entry/exit and page shutters share one GSAP easing curve; reduced motion bypasses them. The former Three.js dependency was removed in favor of a small native WebGL shader with the same static fallback and lifecycle safeguards.
+
+The first independent editorial review scored 7.64/10 on the strict weighted scale, following the earlier 7.38 baseline. Its complete review remains in `.jury/editorial-1-verified/critic.md`. The next pass fixes its touch skip-link artifact, removes the first public visitor's missing-peer discovery timeout by claiming the shared address first, and keeps the headline clear of the returning tiles. All seven automated contrast-review candidates were measured against their rendered backdrops and passed at 17.58:1. New review scores are recorded in `JURY_PROGRESS.md`; the strict 9/10 target remains separate from the skill's calibrated estimate.
+
+On the revised implementation, all 17 unit tests, the private 13-check browser suite, the public nine-check quick suite, original-client interoperability, nine ownership/race checks, standalone/SVG messages, and six actual cloud cross-origin checks passed. The public ID was isolated in public browser tests. These checks retain the original draft, clipboard, stale-session, dialog, membership, expiry, history, and relay-replacement assertions.
+
+`npm run test:design` additionally exercises the four actual actions, native code validation, tab keyboard navigation, first-visitor entry latency on an isolated broker, real private messages, help without disconnection, 320px reflow, and actual CDP transition recordings. Available-height and landscape captures are browser simulations. CI includes this suite alongside the isolated cross-origin regression.
+
+## Portable invitation and four-column refinement
+
+The four-cell invitation is one native text input with a display-size value and selection. Browser checks exercise touch replacement, select-all, arrow editing, deletion, invalid input and native form submission. A copied HTTP invitation or raw code can be pasted, and a room address/Copy Link can export a native drag URI. Importing selects the appropriate conversation without navigating away or joining automatically. Executable schemes and extra fragment data are rejected. The public destination remains fixed across origins.
+
+All 19 unit tests passed, including the portable-invitation boundary cases. Seven cross-origin checks passed with both isolated signaling and actual PeerJS Cloud. The new check copies a public link on one origin and pastes it using the native keyboard on the other origin, then explicitly joins and exchanges real messages. Native DOM drag events and page lifecycle events are separately simulated in `test:design`; these establish handler behavior rather than physical drag or actual bfcache behavior.
+
+Invitation captures now assert the selected Private tab, unselected Public tab, filled Join button, Join-before-Create ordering, actual code and full button bounds after layout settles. Both fresh documents and public-to-private hash changes are captured. The measured Join bottom is 645.375 CSS px in an 844px viewport. Returning the mode atomically avoids an intermediate creation-first state. A restored private lobby also reinitializes motion with its current mode.
+
+The phone transcript gives message text the full row and places sender/time above it. Desktop prose is capped at 68ch and captured with an actual multi-line message. Page navigation exposes the destination in approximately 0.62–0.69 seconds in the recorded isolated test; the report distinguishes navigation completion from fully uncovered content. The portable-address three-page pass measured mobile LCP 1300/1120/936ms, CLS 0, 60fps, no overflow or small targets, zero serious axe violations, complete reduced-motion content and zero audit failures/warnings. Seven private and four public live states also passed axe. The current estimated compressed lobby load is 98,153 bytes, including 47,735 bytes of JavaScript and the delayed grid; this is calculated from response bodies, not an observed production gzip transfer.
+
 ## Practical limits
+
+The portable-address independent review scored 8.05/10 on the strict weighted scale; the 9/10 target remains in progress. Subsequent recovery refinements clear a definitively closed private code, prioritize creating a new room, and name that next step. A manual guest departure can retain its still-valid invitation. Tile travel is shortened to 440ms with 20ms staggers, 320px caption underlines sit beneath the complete two-line label, and cryptographic parameters are available through a native Technical details disclosure. These later refinements do not inherit a new independent score automatically.
 
 - No production deployment or merge is included. `SITE_URL` defaults to the local preview and must be set before publishing.
 - Physical Safari/iOS/Android keyboards, independent remote devices/networks, and field performance have not been exercised. Reduced available heights and browser device simulation were tested.
 - The four-character code is not a strong secret. This is a casual room chat, not a security certification. There is no claim of deletion from another participant's device.
-- No Unicorn Studio project ID/export was supplied. The complete background is implemented locally in Three.js, with a static fallback.
+- No Unicorn Studio project ID/export was supplied. The background is implemented locally with a native WebGL shader and static fallback.

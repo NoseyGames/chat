@@ -23,6 +23,7 @@ try {
   const updated = await freshContext.newPage();
   const legacy = await oldContext.newPage();
   await updated.goto(base);
+  await updated.locator('#mode-private').click();
   await updated.locator('#username').fill('Alex');
   await updated.locator('#create-btn').click();
   await updated.locator('#room').waitFor({ state: 'visible', timeout: 25_000 });

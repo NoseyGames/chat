@@ -106,6 +106,7 @@ try {
   await Promise.all(remaining.map(page=>page.getByText('A draft during reconnection',{exact:true}).waitFor()));
   pass('closing the relay elects one replacement, preserves drafts/history, and messaging resumes');
   const privatePage=await visitor('Private');
+  await privatePage.locator('#mode-private').click();
   await privatePage.locator('#create-btn').click();
   await privatePage.locator('#room').waitFor({state:'visible'});
   await privatePage.locator('#msg-input').fill('This stays in the private room.');

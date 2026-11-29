@@ -1,13 +1,13 @@
 # 4-Char Fast Room Chat
 
-A browser chat with one shared Public Chat and temporary private rooms with four-character codes. The interface uses matte monochrome surfaces, locally bundled Space Grotesk typography, a quiet perspective grid, and a live invitation preview that carries the four-part address into a private conversation.
+A browser chat with one shared Public Chat and temporary private rooms with four-character codes. Four working CHAT keys, a four-column typographic grid, and an editable invitation give the monochrome interface its structure. Copy, paste, or drag an invitation while keeping the website you are already using.
 
 ![Monochrome room-chat lobby](docs/preview-desktop.png)
 
 The requested 16-competitor Arena selected “A room you can hand to someone” after four rounds. The complete winning specification and implementation decisions are in `DESIGN.md`.
 
 Executed browser checks and their limits are recorded in [VERIFICATION.md](VERIFICATION.md).
-The [independent design scorecard](docs/jury-scorecard.md) retains the earlier redesign's actual scores and remaining design opportunities; it predates the Public Chat addition.
+The [independent design scorecard](docs/jury-scorecard.md) records the evidence and unchanged reviewer scores. [JURY_PROGRESS.md](JURY_PROGRESS.md) tracks the continuing refinement toward a strict independent 9/10. Conversation previews contain messages sent between owned test browsers.
 
 ## Run
 
@@ -50,7 +50,7 @@ After changing the app, regenerate that document:
 npm run build:standalone
 ```
 
-The standalone document includes the app’s JavaScript, CSS, icons, and two font files. The standard `dist/` build loads the optional Three.js and PeerJS modules on demand. Both use the same source. The SVG’s CDN URL uses `main`; branch changes reach that URL after merging. Open the standalone document over HTTPS or a localhost server so browser connection and cryptography APIs are available.
+The standalone document includes the app’s JavaScript, CSS, icons, and two font files. The standard `dist/` build loads the small native WebGL grid and PeerJS modules on demand. Both use the same source. The SVG’s CDN URL uses `main`; branch changes reach that URL after merging. Open the standalone document over HTTPS or a localhost server so browser connection and cryptography APIs are available.
 
 ## What the chat does
 
@@ -110,7 +110,7 @@ npm run test:cross-origin:cloud
 
 `npm run test:ownership` deliberately holds and rejects encryption/clipboard promises to check draft revisions, duplicate-submit protection, stale completions after leaving, feedback timers, detached exit callbacks, and strict invitation fragments. Successful held encryption still uses real Web Crypto. These are controlled fault tests; ordinary message transport is checked separately with real WebRTC.
 
-Browser reports and screenshots go into ignored `test-results/`. The independent visual reviews and measurements are under ignored `.jury/`; the Arena record is under ignored `.arena/` in the working checkout. GitHub Actions runs unit tests and the production build.
+Browser reports and screenshots go into ignored `test-results/`. The independent visual reviews and measurements are under ignored `.jury/`; the Arena record is under ignored `.arena/` in the working checkout. GitHub Actions runs unit tests, the production build, isolated cross-origin synchronization, and the interactive design regression.
 
 `npm run test:public` uses an isolated local PeerServer with real WebRTC: simultaneous joining, single-relay convergence, membership, recent history, literal text, share links, public help/accessibility, relay departure, draft preservation, private-room separation and a real 65-second idle wait. `node tests/public-browser.mjs --quick` repeats the interaction checks without repeating that wall-clock wait. Public protocol unit tests also exercise broker identity loss, bounded history, relay acknowledgments/rate rejection, cancellation and connection deadlines.
 
@@ -124,6 +124,6 @@ Browser reports and screenshots go into ignored `test-results/`. The independent
 - Unslop workflow by [Damir Sokolovsky, @heydamir](https://x.com/heydamir), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Original four-cell mark, layout, and procedural perspective grid made for this app
 
-Motion uses one GSAP ticker. Page and transcript scrolling stay native, following the winning direction for this utility. When a connection opens, the four address cells carry the actual code into the room toolbar; reduced motion enters immediately. Three.js renders one bounded grid and sparse dust, caps resolution and frame rate, pauses when hidden or inside the room, handles context loss, and disposes its resources. Reduced motion uses a static perspective treatment. Unicorn Studio guidance informed sizing, layering, rendering budgets, and fallbacks; no project ID or scene export was supplied, so the scene is implemented locally in Three.js.
+Motion uses one GSAP ticker and a shared easing curve. Page and transcript scrolling stay native. The four CHAT keys create a private room, open the guide, enter Public Chat, or focus the invitation field. Opening and leaving a conversation carries the four cells between the lobby and room toolbar; page navigation uses four matching shutters. Reduced motion enters immediately. A small native WebGL shader renders the bounded perspective grid, caps resolution and frame rate, pauses when hidden or inside the room, handles context loss, and disposes its resources. Reduced motion uses a static perspective treatment. Unicorn Studio guidance informed sizing, layering, rendering budgets, and fallbacks; no project ID or scene export was supplied, so the scene is implemented locally.
 
 There are no generated people, customer logos, testimonials, invented usage figures, or placeholder imagery. Font license texts are in `LICENSES/`.

@@ -25,6 +25,7 @@ try {
   const guest = await guestContext.newPage();
   for (const page of [host, guest]) page.on('pageerror', error => errors.push(error.message));
   await host.goto(url);
+  await host.locator('#mode-private').click();
   await checkState(host, 'create lobby');
   await host.locator('#username').fill('Alex');
   await host.locator('#create-btn').click();

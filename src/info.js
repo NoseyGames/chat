@@ -1,8 +1,11 @@
 import './fonts.css';
 import './style.css';
+import './editorial.css';
 import { renderIcons } from './icons.js';
-import { initMotion } from './motion.js';
+import { initMotion } from './room-motion.js';
+import { initTransitions } from './transitions.js';
 renderIcons();
+initTransitions();
 let motion = initMotion();
 window.addEventListener('pagehide', () => motion.destroy());
 window.addEventListener('pageshow', event => { if (event.persisted) motion = initMotion(); });

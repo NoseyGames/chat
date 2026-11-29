@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
       outDir: standalone ? 'dist-standalone' : 'dist',
       cssCodeSplit: !standalone,
       assetsInlineLimit: standalone ? Infinity : 4096,
-      // The largest file is the optional Three.js scene, lazy-loaded after paint.
+      // Connection code and the small WebGL grid are loaded only when needed.
       chunkSizeWarningLimit: standalone ? 1000 : 600,
       rolldownOptions: {
         input: standalone ? 'index.html' : { main: 'index.html', guide: 'how-it-works.html', missing: '404.html' },

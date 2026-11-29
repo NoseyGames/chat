@@ -16,6 +16,7 @@ try {
   const guest = await guestContext.newPage();
   for (const page of [host, guest]) page.on('pageerror', error => errors.push(error.message));
   await host.goto(base);
+  await host.locator('#mode-private').click();
   await host.locator('#room-code-input').fill('A7K9');
   await host.locator('#room-code-input').focus();
   await host.waitForTimeout(350);
@@ -46,6 +47,8 @@ try {
   await guest.locator('#msg-input').fill('Here. Good to have a little room.');
   await guest.locator('#send-btn').click();
   await host.getByText('Here. Good to have a little room.', { exact: true }).waitFor();
+  const paragraph='We can leave this tab open while we plan the afternoon. I will send the address to the others, then we can decide on a place and a time together. A small room is enough for a proper conversation.';
+  await host.locator('#msg-input').fill(paragraph);await host.locator('#send-btn').click();await guest.getByText(paragraph,{exact:true}).waitFor();
   await shot(host, 'conversation-desktop.png');
   await shot(guest, 'conversation-mobile.png');
   await host.getByRole('link', { name: 'How rooms work' }).click();

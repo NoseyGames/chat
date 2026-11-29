@@ -49,7 +49,7 @@ try {
   assert.notEqual(new URL(urls[0]).origin,new URL(urls[1]).origin);
   assert.notEqual(new URL(urls[0]).hostname,new URL(urls[1]).hostname);
   browser = await launch();
-  async function visitor(url, name) {
+  async function visitor(url, name, invitation) {
     const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce',
       permissions: ['clipboard-read','clipboard-write'] });
     contexts.push(context);
@@ -64,6 +64,15 @@ try {
     });
     await page.goto(url);
     assert.equal(await page.evaluate(()=>isSecureContext),true);
+    if(invitation) {
+      await page.locator('#mode-private').click();await page.locator('#room-code-input').focus();
+      await page.evaluate(text=>navigator.clipboard.writeText(text),invitation);
+      await page.locator('#room-code-input').press('ControlOrMeta+V');
+      await page.waitForFunction(()=>document.getElementById('mode-public').getAttribute('aria-selected')==='true');
+      assert.equal(new URL(page.url()).origin,new URL(url).origin);assert.equal(await page.locator('#room').isVisible(),false);
+      await page.screenshot({path:`${output}/invitation-accepted-b.png`});
+      pass('a public invitation copied from one origin and pasted with the native keyboard selects the shared chat on the other origin without navigating or autojoining');
+    }
     await page.locator('#username').fill(name);
     await page.locator('#public-btn').click();
     return page;
@@ -73,7 +82,9 @@ try {
   await first.locator('#msg-input').fill('Message from the first origin');
   await first.locator('#send-btn').click();
   await first.getByText('Message from the first origin',{exact:true}).waitFor();
-  const second = await visitor(urls[1],'Origin B');
+  await first.locator('#copy-link-btn').click();
+  const publicInvitation=await first.evaluate(()=>navigator.clipboard.readText());
+  const second = await visitor(urls[1],'Origin B',publicInvitation);
   await Promise.all([ready(first,2),ready(second,2)]);
   assert.notEqual(await first.evaluate(()=>location.origin),await second.evaluate(()=>location.origin));
   await second.getByText('Message from the first origin',{exact:true}).waitFor();
@@ -117,7 +128,7 @@ try {
     substitutions:cloud?['public destination replaced with a unique test ID to isolate other public visitors']:
       ['public broker module aliased to an isolated local PeerServer','public destination replaced with a unique test ID'],
     privateBrokerSettings:['private-a.invalid:1111/a','private-b.invalid:2222/b'],
-    publicBroker:expectedBroker,date:new Date().toISOString()},null,2));
+    publicBroker:expectedBroker,invitationSource:publicInvitation,date:new Date().toISOString()},null,2));
 } catch(error) {failure=error; console.error(error);}
 finally {
   await Promise.all(contexts.map(context=>context.close().catch(()=>{})));

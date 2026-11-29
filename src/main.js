@@ -1,11 +1,16 @@
 import './fonts.css';
 import './style.css';
+import './editorial.css';
 import { RoomChat, normalizeCode } from './chat.js';
 import { PublicChat } from './public-chat.js';
 import { renderIcons } from './icons.js';
-import { initMotion } from './motion.js';
+import { initMotion } from './room-motion.js';
+import { initTransitions } from './transitions.js';
+import { initCodeField } from './code-field.js';
+import { initInvitationToken } from './invitation-token.js';
 
 renderIcons();
+initCodeField();
 let motion = initMotion();
 const $ = id => document.getElementById(id);
 const privateChat = new RoomChat({ onChange: event => { if (chat === privateChat) handleChange(event); } });
@@ -26,6 +31,34 @@ let countdown;
 let pendingExit = null;
 let exitDialog = $('exit-dialog');
 let lastTrigger = $('create-btn');
+let entryMode = 'public';
+
+function setEntryMode(mode, focus = false, invited = false) {
+  if (busy) return;
+  if (entryMode !== mode) { setStatus(''); $('room-code-input').removeAttribute('aria-invalid'); invitationError = false; }
+  entryMode = mode;
+  document.body.dataset.entryMode = mode;
+  for (const name of ['public','private']) {
+    const selected = name === mode;
+    $(`mode-${name}`).setAttribute('aria-selected', String(selected));
+    $(`mode-${name}`).tabIndex = selected ? 0 : -1;
+    $(`${name}-options`).hidden = !selected;
+  }
+  const statusArea = $('status-text').parentElement;
+  if (mode === 'public') $('public-options').insertBefore(statusArea, document.querySelector('.entry-privacy'));
+  else $('private-options').append(statusArea);
+  invitationAppearance(mode === 'private' && (invited || document.body.classList.contains('invited') || Boolean(normalizeCode($('room-code-input').value))));
+  motion.mode(mode, $('room-code-input').value);
+  if (focus) $(`mode-${mode}`).focus();
+}
+for (const mode of ['public','private']) {
+  $(`mode-${mode}`).addEventListener('click', () => setEntryMode(mode));
+  $(`mode-${mode}`).addEventListener('keydown', event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    setEntryMode(event.key === 'Home' ? 'public' : event.key === 'End' ? 'private' : mode === 'public' ? 'private' : 'public', true);
+  });
+}
 
 function setStatus(message, label = '') {
   const status = $('status-text');
@@ -49,7 +82,7 @@ window.addEventListener('resize', updateViewport);
 function setBusy(value, host = true, code = '', isPublic = false) {
   busy = value;
   $('entry-panel').setAttribute('aria-busy', String(value));
-  for (const id of ['public-btn', 'create-btn', 'join-btn', 'username', 'room-code-input']) $(id).disabled = value;
+  for (const id of ['mode-public','mode-private','quick-create','quick-public','quick-code','public-btn', 'create-btn', 'join-btn', 'username', 'room-code-input']) $(id).disabled = value;
   $('cancel-connect').hidden = !value;
   $('public-btn').querySelector('.button-label').textContent = value && isPublic ? 'Joining Public Chat…' : 'Join Public Chat';
   $('create-btn').querySelector('.button-label').textContent = value && host && !isPublic ? 'Creating room…' : 'Create 4-Char Room';
@@ -58,6 +91,9 @@ function setBusy(value, host = true, code = '', isPublic = false) {
 
 function start(host) {
   if (busy) return;
+  const statusArea=$('status-text').parentElement;
+  if(host) $('private-options').append(statusArea); else document.querySelector('.address-preview').append(statusArea);
+  invitationAppearance(!host);
   chat.destroy(); chat = privateChat;
   lastTrigger = $(host ? 'create-btn' : 'join-btn');
   void chat.open({ host, name: $('username').value, code: $('room-code-input').value });
@@ -70,29 +106,50 @@ function startPublic() {
   void chat.open({ name: $('username').value });
 }
 $('public-form').addEventListener('submit', event => { event.preventDefault(); startPublic(); });
+$('quick-create').addEventListener('click', () => { if (busy) return; setEntryMode('private'); start(true); });
+$('quick-public').addEventListener('click', () => { if (busy) return; setEntryMode('public'); startPublic(); });
+$('quick-code').addEventListener('click', () => { if (busy) return; setEntryMode('private'); invitationAppearance(true); $('room-code-input').focus(); $('room-code-input').scrollIntoView({block:'center'}); });
 $('create-form').addEventListener('submit', event => { event.preventDefault(); start(true); });
 $('join-form').addEventListener('submit', event => { event.preventDefault(); start(false); });
 $('username').addEventListener('keydown', event => {
-  if (event.key === 'Enter') { event.preventDefault(); if (document.body.classList.contains('invited')) start(false); else startPublic(); }
+  if (event.key === 'Enter') { event.preventDefault(); if (entryMode === 'public') startPublic(); else start(!document.body.classList.contains('invited')); }
 });
 $('cancel-connect').addEventListener('click', () => chat.close('Connection cancelled. You can try again.'));
+$('room-code-input').addEventListener('focus',()=> {
+  if(entryMode==='private'&&!busy) invitationAppearance(true);
+});
 $('room-code-input').addEventListener('input', event => {
   const field = event.currentTarget;
   const position = field.selectionStart;
   field.value = field.value.toUpperCase();
   field.setSelectionRange(position, position);
-  if (field.getAttribute('aria-invalid') === 'true') setStatus('');
+  setStatus('');
   field.removeAttribute('aria-invalid'); invitationError = false;
   motion.address(field.value);
 });
-$('room-code-input').addEventListener('paste', event => {
-  const code = normalizeCode(event.clipboardData.getData('text'));
-  if (!code) return;
-  event.preventDefault();
-  $('room-code-input').value = code;
-  $('room-code-input').removeAttribute('aria-invalid');
-  invitationError = false; setStatus(''); motion.address(code);
+initInvitationToken({
+  canReceive:()=>!busy&&!chat.session?.entered,
+  getInvite:()=> {
+    const owner=chat.session;if(!owner?.entered) return null;
+    const url=new URL(location.href);url.hash=owner.public?'public':`room=${owner.code}`;return url.href;
+  },
+  receive:invitation=> {
+    if(invitation.mode==='public') {
+      setEntryMode('public');
+      setStatus('This invitation opens the shared Public Chat. Choose Join Public Chat.','Invitation ready');
+      $('public-btn').focus();
+    } else {
+      $('room-code-input').value=invitation.code;setEntryMode('private',false,true);
+      $('room-code-input').removeAttribute('aria-invalid');invitationError=false;
+      document.querySelector('.address-preview').append($('status-text').parentElement);
+      setStatus('Choose Join Room when you are ready.','Invitation ready');
+      $('room-code-input').focus();$('room-code-input').setSelectionRange(4,4);
+    }
+  },
+  reject:()=>setStatus('Use a four-character room code or a link ending in #room=ABCD or #public.','Check the invitation'),
 });
+$('copy-code-btn').title='Copy the code, or drag this invitation to another tab';
+$('copy-link-btn').title='Copy the link, or drag this invitation to another tab';
 
 function entryHash() {
   let hash = location.hash;
@@ -103,15 +160,17 @@ function entryHash() {
 }
 function invitationAppearance(active) {
   document.body.classList.toggle('invited', active);
-  $('public-btn').classList.toggle('button-primary', !active);
-  $('public-btn').classList.toggle('button-secondary', active);
-  $('join-btn').classList.toggle('button-primary', active);
-  $('join-btn').classList.toggle('button-secondary', !active);
+  document.querySelector('.entry-divider>span').textContent=active?'or create your own':'or join';
+  for (const [id, primary] of [['public-btn',entryMode === 'public'],['create-btn',entryMode === 'private' && !active],['join-btn',entryMode === 'private' && active]]) {
+    $(id).classList.toggle('button-primary', primary);
+    $(id).classList.toggle('button-secondary', !primary);
+  }
 }
 function loadCode() {
   if (busy || chat.session) return;
   const hash = entryHash();
   if (hash === '#public') {
+    setEntryMode('public');
     invitationAppearance(false); invitationError = false;
     $('room-code-input').removeAttribute('aria-invalid');
     setStatus('One shared conversation. Join Public Chat to meet everyone.');
@@ -124,7 +183,8 @@ function loadCode() {
   }
   const raw = hash.slice(6);
   const code = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/i.test(raw) ? raw.toUpperCase() : null;
-  invitationAppearance(Boolean(code));
+  $('room-code-input').value=code||(raw.length<=4?raw.toUpperCase():'');
+  setEntryMode('private',false,true);
   if (code) {
     invitationError = false;
     $('room-code-input').value = code;
@@ -187,6 +247,7 @@ function handleChange(event) {
       }));
       $('copy-code-btn').setAttribute('aria-label', `Copy room code ${event.code}`);
       $('copy-code-btn').hidden = Boolean(event.public);
+      $('public-wordmark').hidden = !event.public;
       $('room-title').textContent = event.public ? 'Public Chat' : `Room ${event.code}`;
       $('room-role').textContent = event.public ? 'Open to everyone' : event.host ? 'Hosted by you' : 'Connected to host';
       $('leave-btn').querySelector('[data-exit-label]').textContent = event.public ? 'Leave chat' : event.host ? 'Close Room' : 'Leave room';
@@ -205,7 +266,7 @@ function handleChange(event) {
       updateRoomUrl(event.public ? 'public' : event.code);
       window.scrollTo(0, 0);
       $('room-announcement').textContent = event.public ? 'You joined Public Chat. Messages are public.' : `Room ${event.code} is open.`;
-      motion.enterRoom();
+      motion.enterRoom(Boolean(event.public));
       $('room-title').focus({ preventScroll: true });
       updateComposer();
       clearInterval(countdown);
@@ -229,7 +290,7 @@ function handleChange(event) {
       setBusy(false);
       setStatus(event.message, event.field === 'code' ? 'Invalid code' : 'Connection issue');
       motion.address($('room-code-input').value);
-      if (event.field === 'code') { $('room-code-input').setAttribute('aria-invalid', 'true'); $('room-code-input').focus(); }
+      if (event.field === 'code') { $('room-code-input').setAttribute('aria-invalid', 'true'); $('room-code-input').focus(); $('room-code-input').scrollIntoView({block:'center'}); }
       else lastTrigger?.focus({ preventScroll: true });
       break;
     case 'closed': returnToLobby(event.message); break;
@@ -391,6 +452,8 @@ function closeDialogs() {
   $('help-dialog').returnValue = ''; if ($('help-dialog').open) $('help-dialog').close();
 }
 function returnToLobby(message) {
+  const retiredPrivate=document.body.dataset.view==='room'&&document.body.dataset.mode!=='public'&&!/^You left the room/.test(message);
+  motion.captureRoom();
   closeDialogs();
   pendingSubmission = null; draftRevision++;
   resetCopies(); noticeSequence++;
@@ -403,10 +466,15 @@ function returnToLobby(message) {
   document.body.dataset.view = 'lobby';
   document.title = '4-Char Fast Room Chat · A room you can share';
   updateRoomUrl();
+  if(retiredPrivate) {
+    $('room-code-input').value='';$('room-code-input').removeAttribute('aria-invalid');invitationError=false;
+    invitationAppearance(false);lastTrigger=$('create-btn');
+    $('private-options').insertBefore($('status-text').parentElement,$('create-form'));
+  }
   const outcome = /cancelled/i.test(message) ? 'Connection cancelled' : /^You left/.test(message) ? 'Room left' : 'Room closed';
-  setStatus(message, message ? outcome : '');
+  setStatus(retiredPrivate?`${message} Create a new room or enter another invitation.`:message, message ? outcome : '');
   motion.address($('room-code-input').value);
-  lastTrigger?.focus({ preventScroll: true });
+  lastTrigger?.focus({ preventScroll: !retiredPrivate });
   motion.panel();
 }
 $('how-link').addEventListener('click', event => {
@@ -419,6 +487,7 @@ $('how-link').addEventListener('click', event => {
   $('public-help').hidden = !chat.session?.public;
   $('help-dialog').showModal();
 });
+if (import.meta.env.MODE === 'standalone') document.querySelectorAll('.guide-link,.quick-guide').forEach(link => link.addEventListener('click', event => { event.preventDefault(); $('how-link').click(); }));
 $('close-help').addEventListener('click', () => $('help-dialog').close());
 $('help-done').addEventListener('click', () => $('help-dialog').close());
 $('help-dialog').addEventListener('click', event => { if (event.target === $('help-dialog')) $('help-dialog').close(); });
@@ -427,5 +496,7 @@ document.querySelector('.brand').addEventListener('click', event => {
   else if (import.meta.env.MODE === 'standalone') { event.preventDefault(); chat.close(''); }
 });
 window.addEventListener('pagehide', () => { if (chat.session) chat.close('The previous connection ended. Open a new room to continue.'); motion.destroy(); });
-window.addEventListener('pageshow', event => { if (event.persisted) motion = initMotion(); });
+window.addEventListener('pageshow', event => { if (event.persisted) { motion = initMotion(); motion.mode(entryMode,$('room-code-input').value); } });
 setBusy(false);
+setEntryMode(entryMode);
+initTransitions();
