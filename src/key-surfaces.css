@@ -1,0 +1,18 @@
+/* One material for the four working keys: matte faces with a quiet lower edge. */
+.address-actions>[data-tile] { border-color:#eeeeee; border-radius:4px; background:linear-gradient(180deg,#fafafa,#ededed 56%,#d9d9d9); color:#0b0b0b; box-shadow:0 5px 0 #737373,0 8px 0 #252525,inset 0 1px 0 #fff,inset 0 -1px 0 #b0b0b0; transition:translate 180ms var(--ease),box-shadow 180ms var(--ease),background 180ms var(--ease); }
+.address-actions>[data-tile]:focus-visible { outline-offset:8px; }
+@media(hover:hover) and (pointer:fine) {
+  .address-actions>[data-tile]:hover { translate:0 -3px; background:linear-gradient(180deg,#fff,#f5f5f5 56%,#e5e5e5); box-shadow:0 8px 0 #737373,0 11px 0 #252525,inset 0 1px 0 #fff,inset 0 -1px 0 #b0b0b0; }
+}
+.address-actions>[data-tile]:active { translate:0 3px; background:linear-gradient(180deg,#dedede,#f0f0f0); box-shadow:0 2px 0 #737373,0 4px 0 #252525,inset 0 2px 4px #bdbdbd; }
+.address-input.is-live i:not(.is-selected),.room-code-cell { border-radius:2px; background:linear-gradient(180deg,#fafafa,#e4e4e4); box-shadow:0 2px 0 #747474,inset 0 1px 0 #fff; }
+.address-utilities { display:flex; align-items:center; justify-content:flex-end; gap:18px; min-width:0; }
+#address-caption { font:10px/20px var(--mono-font); }
+#open-key-btn { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 4px; white-space:nowrap; font:11px/20px var(--body-font); }
+#open-key-btn:hover { background:var(--surface); }
+#open-key-btn:hover [data-icon] { translate:0 -2px; }
+#open-key-btn:disabled { opacity:.45; }
+@media(max-width:600px) { body[data-entry-mode='public'] #address-caption { display:none; } .address-utilities { gap:12px; } }
+@media(pointer:coarse) { #open-key-btn { min-height:32px; } }
+@media(max-width:360px) { #address-caption { display:none; } .room-actions .button { padding-inline:8px; gap:4px; } .room-actions .button>[data-icon] { display:none; } }
+@media(prefers-reduced-motion:reduce) { .address-actions>[data-tile]:hover,.address-actions>[data-tile]:active { translate:none; } }

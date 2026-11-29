@@ -49,7 +49,7 @@ try {
   assert.notEqual(new URL(urls[0]).origin,new URL(urls[1]).origin);
   assert.notEqual(new URL(urls[0]).hostname,new URL(urls[1]).hostname);
   browser = await launch();
-  async function visitor(url, name, invitation) {
+  async function visitor(url, name, invitation, keyFile) {
     const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce',
       permissions: ['clipboard-read','clipboard-write'] });
     contexts.push(context);
@@ -73,6 +73,14 @@ try {
       await page.screenshot({path:`${output}/invitation-accepted-b.png`});
       pass('a public invitation copied from one origin and pasted with the native keyboard selects the shared chat on the other origin without navigating or autojoining');
     }
+    if(keyFile) {
+      await page.locator('#mode-private').click();
+      const chooser=page.waitForEvent('filechooser');await page.locator('#open-key-btn').click();await (await chooser).setFiles(keyFile);
+      await page.waitForFunction(()=>document.getElementById('mode-public').getAttribute('aria-selected')==='true');
+      assert.equal(new URL(page.url()).origin,new URL(url).origin);assert.equal(await page.locator('#room').isVisible(),false);
+      await page.screenshot({path:`${output}/key-file-accepted-b.png`});
+      pass('an actual public SVG key saved on the first origin opens the same destination on the other origin while preserving its website and explicit Join');
+    }
     await page.locator('#username').fill(name);
     await page.locator('#public-btn').click();
     return page;
@@ -84,7 +92,9 @@ try {
   await first.getByText('Message from the first origin',{exact:true}).waitFor();
   await first.locator('#copy-link-btn').click();
   const publicInvitation=await first.evaluate(()=>navigator.clipboard.readText());
-  const second = await visitor(urls[1],'Origin B',publicInvitation);
+  const keyDownload=first.waitForEvent('download');await first.locator('#save-key-btn').click();
+  const keyPath=`${output}/public-key.svg`;await (await keyDownload).saveAs(keyPath);
+  const second = await visitor(urls[1],'Origin B',publicInvitation,keyPath);
   await Promise.all([ready(first,2),ready(second,2)]);
   assert.notEqual(await first.evaluate(()=>location.origin),await second.evaluate(()=>location.origin));
   await second.getByText('Message from the first origin',{exact:true}).waitFor();

@@ -44,6 +44,10 @@ try {
   await frame.locator('#copy-link-btn').click();
   const invite = await frame.evaluate(() => navigator.clipboard.readText());
   assert.equal(invite, `${base}index.svg#room=${code}`);
+  const keyDownload=page.waitForEvent('download');await frame.locator('#save-key-btn').click();
+  const exportedKey=await keyDownload;fs.mkdirSync('test-results',{recursive:true});await exportedKey.saveAs('test-results/standalone-room-key.svg');
+  const keySource=fs.readFileSync('test-results/standalone-room-key.svg','utf8');
+  assert.ok(keySource.includes(`${base}index.svg#room=${code}`));assert.doesNotMatch(keySource,/<script\b|<foreignObject\b/i);
   const guestContext = await browser.newContext({ reducedMotion: 'reduce' });
   await guestContext.route('https://cdn.jsdelivr.net/gh/NoseyGames/chat@main/standalone.html?*', route => route.fulfill({
     status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: servedHtml,

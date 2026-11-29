@@ -35,7 +35,8 @@
           <h2 id="hero-title" class="word-grid" aria-label="Make room"><span class="word-line" aria-hidden="true"><b>M</b><b>A</b><b>K</b><b>E</b></span><span class="word-line" aria-hidden="true"><b>R</b><b>O</b><b>O</b><b>M</b></span></h2>
           <p class="hero-description">A public chat for everyone.<br /> A private room for your people.</p>
           <figure class="address-preview">
-            <figcaption><label id="address-label" for="room-code-input">Four characters. A little room.</label><span id="address-caption">Make yourself at home</span></figcaption>
+            <figcaption><label id="address-label" for="room-code-input">Four characters. A little room.</label><div class="address-utilities"><span id="address-caption">Make yourself at home</span><button id="open-key-btn" type="button" class="text-link" title="Open an SVG room key"><span>Open key</span><span data-icon="upload-minimalistic-linear" aria-hidden="true"></span></button></div></figcaption>
+            <input id="invite-key-file" type="file" accept="image/svg+xml,.svg" hidden />
             <nav class="address-motif address-actions" id="public-shortcuts" aria-label="Four ways to make room">
               <button type="button" data-tile id="quick-create" aria-label="C Create room — private" disabled><span class="tile-letter" aria-hidden="true">C</span> <span class="tile-action"><span class="caption-line">Create</span> room</span></button>
               <a href="./how-it-works.html" class="quick-guide" data-tile aria-label="H How it works — room guide"><span class="tile-letter" aria-hidden="true">H</span> <span class="tile-action"><span class="caption-line">How</span> it works</span></a>
@@ -71,7 +72,7 @@
         <div class="room-toolbar">
           <div class="room-identity"><h2 id="room-title" tabindex="-1">Room open</h2><div id="public-wordmark" class="public-wordmark" aria-hidden="true" hidden><span>C</span><span>H</span><span>A</span><span>T</span></div><button id="copy-code-btn" class="code-copy" type="button" aria-label="Copy room code"><span id="display-code"></span><span data-icon="copy-linear"></span></button></div>
           <div class="room-meta"><p id="room-role">Your room</p><p><span class="status-square" aria-hidden="true"></span><span id="peer-count">Count unavailable</span></p></div>
-          <div class="room-actions"><button id="copy-link-btn" class="button button-secondary" type="button"><span data-copy-label>Copy Link</span><span data-icon="link-minimalistic-linear"></span></button><button id="leave-btn" class="button button-quiet" type="button"><span data-exit-label>Close Room</span><span data-icon="logout-2-linear"></span></button></div>
+          <div class="room-actions"><button id="copy-link-btn" class="button button-secondary" type="button"><span data-copy-label>Copy Link</span><span data-icon="link-minimalistic-linear"></span></button><button id="save-key-btn" class="button button-secondary" type="button"><span data-key-label>Save key</span><span data-icon="download-minimalistic-linear"></span></button><button id="leave-btn" class="button button-quiet" type="button"><span data-exit-label>Close Room</span><span data-icon="logout-2-linear"></span></button></div>
           <div class="room-status"><span id="room-scope">Temporary by design</span><span id="idle-countdown">Closes after 60s idle</span></div>
         </div>
         <div class="message-area" id="message-area" tabindex="0" role="region" aria-label="Messages">

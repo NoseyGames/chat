@@ -1,6 +1,7 @@
 import './fonts.css';
 import './style.css';
 import './editorial.css';
+import './key-surfaces.css';
 import { RoomChat, normalizeCode } from './chat.js';
 import { PublicChat } from './public-chat.js';
 import { renderIcons } from './icons.js';
@@ -32,6 +33,7 @@ let pendingExit = null;
 let exitDialog = $('exit-dialog');
 let lastTrigger = $('create-btn');
 let entryMode = 'public';
+let keyExportSequence=0;
 
 function setEntryMode(mode, focus = false, invited = false) {
   if (busy) return;
@@ -82,7 +84,7 @@ window.addEventListener('resize', updateViewport);
 function setBusy(value, host = true, code = '', isPublic = false) {
   busy = value;
   $('entry-panel').setAttribute('aria-busy', String(value));
-  for (const id of ['mode-public','mode-private','quick-create','quick-public','quick-code','public-btn', 'create-btn', 'join-btn', 'username', 'room-code-input']) $(id).disabled = value;
+  for (const id of ['mode-public','mode-private','quick-create','quick-public','quick-code','open-key-btn','invite-key-file','public-btn', 'create-btn', 'join-btn', 'username', 'room-code-input']) $(id).disabled = value;
   $('cancel-connect').hidden = !value;
   $('public-btn').querySelector('.button-label').textContent = value && isPublic ? 'Joining Public Chat…' : 'Join Public Chat';
   $('create-btn').querySelector('.button-label').textContent = value && host && !isPublic ? 'Creating room…' : 'Create 4-Char Room';
@@ -369,6 +371,22 @@ async function copyValue(button, kind = 'invite') {
 }
 for (const id of ['copy-link-btn', 'empty-copy-link']) $(id).addEventListener('click', event => { void copyValue(event.currentTarget); });
 $('copy-code-btn').addEventListener('click', event => { void copyValue(event.currentTarget, 'code'); });
+$('save-key-btn').addEventListener('click',async()=> {
+  const owner=chat.session;if(!owner?.entered) return;
+  const sequence=++keyExportSequence,button=$('save-key-btn'),label=button.querySelector('[data-key-label]');
+  const invite=new URL(location.href);invite.hash=owner.public?'public':`room=${owner.code}`;
+  const current=()=>chat.session===owner&&owner.entered&&keyExportSequence===sequence;
+  button.disabled=true;button.setAttribute('aria-busy','true');label.textContent='Making…';
+  try {
+    const {roomKeySVG}=await import('./key-file.js');if(!current()) return;
+    const source=roomKeySVG({mode:owner.public?'public':'private',code:owner.code,inviteUrl:invite.href});
+    if(!current()) return;
+    const href=URL.createObjectURL(new Blob([source],{type:'image/svg+xml'})),link=document.createElement('a');
+    link.href=href;link.download=owner.public?'4-char-public.svg':`4-char-${owner.code}.svg`;document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(href),1000);notice('Room key download started.',false,2000);
+  } catch {if(current()) notice('The room key could not be prepared. Copy the link instead.',true);}
+  finally {if(current()){button.disabled=false;button.setAttribute('aria-busy','false');label.textContent='Save key';}}
+});
 
 function updateComposer() {
   const input = $('msg-input'); input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 112)}px`;
@@ -456,6 +474,7 @@ function returnToLobby(message) {
   motion.captureRoom();
   closeDialogs();
   pendingSubmission = null; draftRevision++;
+  keyExportSequence++;$('save-key-btn').disabled=false;$('save-key-btn').setAttribute('aria-busy','false');$('save-key-btn').querySelector('[data-key-label]').textContent='Save key';
   resetCopies(); noticeSequence++;
   clearInterval(countdown); clearTimeout(noticeTimer); expiresAt = 0;
   setBusy(false);
@@ -485,6 +504,8 @@ $('how-link').addEventListener('click', event => {
   $('help-title').replaceChildren(chat.session?.public ? 'One public chat.' : 'A little room.', document.createElement('br'), chat.session?.public ? 'Everyone is welcome.' : 'A few things to know.');
   $('private-help').hidden = Boolean(chat.session?.public);
   $('public-help').hidden = !chat.session?.public;
+  $('private-help').querySelector('p').textContent='Use Copy Link or share the four-character address. Save key gives you an SVG invitation file; Open key reads that file in the lobby.';
+  $('public-help').querySelector('p').textContent='There is one Public Chat. Anyone can join and read its messages. You can save a Public Chat key and open it on another website running 4-char.';
   $('help-dialog').showModal();
 });
 if (import.meta.env.MODE === 'standalone') document.querySelectorAll('.guide-link,.quick-guide').forEach(link => link.addEventListener('click', event => { event.preventDefault(); $('how-link').click(); }));
